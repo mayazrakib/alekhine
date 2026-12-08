@@ -22,7 +22,6 @@ const BENCHMARK_POSITIONS: [&str; 4] = [
 ];
 const CHECKSUM_MULTIPLIER: u64 = 1099511628211;
 
-
 pub fn run_benchmark(depth_plies: i32) -> EngineResult<()> {
     let network = Network::create_network();
     let mut table = TranspositionTable::create_table(16)?;
