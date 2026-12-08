@@ -123,7 +123,11 @@ fn test_training_flags_only_reflect_labels_in_training_partition() {
         if index < 2 {
             let fields: Vec<&str> = line.split('|').collect();
 
-            return format!("{} | {} | ? | ? | game_0", fields[0].trim(), fields[1].trim());
+            return format!(
+                "{} | {} | ? | ? | game_0",
+                fields[0].trim(),
+                fields[1].trim()
+            );
         }
 
         return line.to_owned();
