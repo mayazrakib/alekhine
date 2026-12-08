@@ -78,9 +78,33 @@ class StatisticsTests(unittest.TestCase):
 
     def create_samples(self) -> list[dict]:
         return [
-            {"suite": "search", "name": "fixed_nodes", "model": "bootstrap", "phase": "first pass", "operation_count": 1, "elapsed_nanoseconds": 100000, "node_count": 100},
-            {"suite": "search", "name": "fixed_nodes", "model": "bootstrap", "phase": "measured", "operation_count": 2, "elapsed_nanoseconds": 200, "node_count": 100},
-            {"suite": "search", "name": "fixed_nodes", "model": "bootstrap", "phase": "measured", "operation_count": 2, "elapsed_nanoseconds": 400, "node_count": 100}
+            {
+                "suite": "search",
+                "name": "fixed_nodes",
+                "model": "bootstrap",
+                "phase": "first pass",
+                "operation_count": 1,
+                "elapsed_nanoseconds": 100000,
+                "node_count": 100
+            },
+            {
+                "suite": "search",
+                "name": "fixed_nodes",
+                "model": "bootstrap",
+                "phase": "measured",
+                "operation_count": 2,
+                "elapsed_nanoseconds": 200,
+                "node_count": 100
+            },
+            {
+                "suite": "search",
+                "name": "fixed_nodes",
+                "model": "bootstrap",
+                "phase": "measured",
+                "operation_count": 2,
+                "elapsed_nanoseconds": 400,
+                "node_count": 100
+            }
         ]
 
     def test_summary_excludes_first_pass_and_normalizes_operations(self) -> None:
@@ -158,7 +182,14 @@ class StatisticsTests(unittest.TestCase):
                 )
 
     def create_manifest(self) -> dict:
-        return {"schema_version": 1, "status": "complete", "workloads": {"nodes": 100}, "suite_sha256": "suite", "network_sha256": None, "environment": {"cpu_model": "CPU"}}
+        return {
+            "schema_version": 1,
+            "status": "complete",
+            "workloads": {"nodes": 100},
+            "suite_sha256": "suite",
+            "network_sha256": None,
+            "environment": {"cpu_model": "CPU"}
+        }
 
     def test_baseline_compatibility_checks_workload_suite_network_and_status(self) -> None:
         candidate = self.create_manifest()

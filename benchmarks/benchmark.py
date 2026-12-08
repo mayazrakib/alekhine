@@ -324,7 +324,15 @@ def run_latency_suite(
                 append_sample(
                     arguments.output,
                     samples,
-                    {"suite": "latency", "name": "startup_and_model_ready", "model": model, "phase": phase, "sample_index": sample_index, "operation_count": 1, "elapsed_nanoseconds": startup_nanoseconds}
+                    {
+                        "suite": "latency",
+                        "name": "startup_and_model_ready",
+                        "model": model,
+                        "phase": phase,
+                        "sample_index": sample_index,
+                        "operation_count": 1,
+                        "elapsed_nanoseconds": startup_nanoseconds
+                    }
                 )
 
                 for name in ["idle_ready", "active_ready", "stop", "ponderhit", "movetime_50"]:
@@ -343,7 +351,13 @@ def run_latency_suite(
 
                     cpu_before, _ = read_process_resources(client.process.pid)
                     started_at = time.perf_counter_ns()
-                    command = {"idle_ready": "isready", "active_ready": "isready", "stop": "stop", "ponderhit": "ponderhit", "movetime_50": "go movetime 50"}[name]
+                    command = {
+                        "idle_ready": "isready",
+                        "active_ready": "isready",
+                        "stop": "stop",
+                        "ponderhit": "ponderhit",
+                        "movetime_50": "go movetime 50"
+                    }[name]
                     client.send_command(command)
 
                     transcript += client.wait_for_line(
@@ -407,7 +421,13 @@ def run_training_suite(
 
         write_json(
             dataset_path.with_suffix(".provenance.json"),
-            {"is_synthetic": True, "seed": 20261004, "record_count": record_count, "sha256": dataset_digest, "targets": "Material score, synthetic draw outcome, and first legal move."}
+            {
+                "is_synthetic": True,
+                "seed": 20261004,
+                "record_count": record_count,
+                "sha256": dataset_digest,
+                "targets": "Material score, synthetic draw outcome, and first legal move."
+            }
         )
 
         for sample_index in range(arguments.samples + 1):
