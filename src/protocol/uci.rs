@@ -1,17 +1,17 @@
 use std::io::{
     BufRead,
-    Write,
+    Write
 };
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::{
     Arc,
     Condvar,
-    Mutex,
+    Mutex
 };
 use std::thread::{
     Builder,
-    JoinHandle,
+    JoinHandle
 };
 
 use crate::chess::position::Position;
@@ -23,34 +23,34 @@ use crate::chess::types::{
     MAXIMUM_HISTORY_COUNT,
     MAXIMUM_PLY_COUNT,
     Move,
-    START_FEN,
+    START_FEN
 };
 use crate::engine::search::{
     Search,
     SearchControl,
     SearchOptions,
     SearchReport,
-    TimeBudget,
+    TimeBudget
 };
 use crate::engine::transposition_table::TranspositionTable;
 use crate::evaluation::network::Network;
 use crate::protocol::commands::{
     parse_integer,
-    parse_search_limits,
+    parse_search_limits
 };
 
 const MAXIMUM_COMMAND_BYTES: usize = 65536;
 const SEARCH_STACK_BYTES: usize = 4 * 1024 * 1024;
-type CompletionSignal = (Mutex<()>, Condvar,);
+type CompletionSignal = (Mutex<()>, Condvar);
 
 fn write_line<O: Write>(
     output: &Mutex<O>,
-    line: &str,
+    line: &str
 ) -> EngineResult<()> {
     let mut writer = output.lock().map_err(|_| EngineError::create_invalid_input("Failed to lock protocol output."))?;
     writeln!(
         writer,
-        "{line}",
+        "{line}"
     )?;
     writer.flush()?;
 
@@ -59,13 +59,13 @@ fn write_line<O: Write>(
 
 fn report_search<O: Write>(
     output: &Mutex<O>,
-    report: &SearchReport,
+    report: &SearchReport
 ) -> EngineResult<()> {
     let mut line = format!(
         "info depth {} seldepth {} multipv {}",
         report.depth_plies,
         report.selective_depth_plies,
-        report.variation_index,
+        report.variation_index
     );
 
     if report.score.abs() >= MATE_THRESHOLD {
@@ -82,7 +82,7 @@ fn report_search<O: Write>(
     } else {
         line.push_str(&format!(
             " score cp {}",
-            report.score,
+            report.score
         ));
     }
 
@@ -92,7 +92,7 @@ fn report_search<O: Write>(
         report.node_count,
         (report.node_count * 1000) / elapsed_milliseconds as u64,
         report.elapsed_milliseconds,
-        report.hashfull_per_mille,
+        report.hashfull_per_mille
     ));
 
     for chess_move in &report.principal_variation {
@@ -102,7 +102,7 @@ fn report_search<O: Write>(
 
     return write_line(
         output,
-        &line,
+        &line
     );
 }
 
@@ -120,7 +120,7 @@ pub struct UciSession<
     active_time_budget: TimeBudget,
     move_overhead_milliseconds: i64,
     completion: Arc<CompletionSignal>,
-    worker: Option<JoinHandle<EngineResult<()>>>,
+    worker: Option<JoinHandle<EngineResult<()>>>
 }
 
 impl<
@@ -132,7 +132,7 @@ impl<
 > {
     pub fn create_session(
         command_input: I,
-        protocol_output: O,
+        protocol_output: O
     ) -> EngineResult<Self> {
         return Ok(Self {
             input: command_input,
@@ -144,8 +144,8 @@ impl<
             options: SearchOptions::default(),
             active_time_budget: TimeBudget::default(),
             move_overhead_milliseconds: 20,
-            completion: Arc::new((Mutex::new(()), Condvar::new(),)),
-            worker: None,
+            completion: Arc::new((Mutex::new(()), Condvar::new())),
+            worker: None
         });
     }
 
@@ -154,7 +154,7 @@ impl<
             let completion_guard = self.completion.0.lock().map_err(|_| EngineError::create_invalid_input("Failed to lock search completion."))?;
             self.control.should_stop.store(
                 true,
-                Ordering::SeqCst,
+                Ordering::SeqCst
             );
             drop(completion_guard);
         }
@@ -202,7 +202,7 @@ impl<
         if is_oversized {
             write_line(
                 &self.output,
-                "info string Rejected a command exceeding 65,536 bytes.",
+                "info string Rejected a command exceeding 65,536 bytes."
             )?;
 
             return Ok(Some(String::new()));
@@ -215,7 +215,7 @@ impl<
 
     fn set_position(
         &mut self,
-        tokens: &[&str],
+        tokens: &[&str]
     ) -> EngineResult<()> {
         self.stop_search()?;
 
@@ -260,7 +260,7 @@ impl<
 
     fn set_option(
         &mut self,
-        tokens: &[&str],
+        tokens: &[&str]
     ) -> EngineResult<()> {
         self.stop_search()?;
 
@@ -270,7 +270,7 @@ impl<
 
         let name_end = tokens[2..].iter().position(|&token| token == "value").map_or(
             tokens.len(),
-            |index| index + 2,
+            |index| index + 2
         );
         let name = tokens[2..name_end].join(" ");
 
@@ -285,7 +285,7 @@ impl<
                 let size_mib = parse_integer(
                     &option_value,
                     1,
-                    512,
+                    512
                 )? as usize;
                 self.transposition_table.lock().map_err(|_| EngineError::create_invalid_input("Failed to lock the hash table."))?.resize_table(size_mib)?;
             }
@@ -294,33 +294,33 @@ impl<
                 parse_integer(
                     &option_value,
                     1,
-                    1,
+                    1
                 )?;
             }
             "MultiPV" => self.options.variation_count = parse_integer(
                 &option_value,
                 1,
-                16,
+                16
             )? as usize,
             "Policy Simulations" => self.options.puct_simulation_count = parse_integer(
                 &option_value,
                 0,
-                4096,
+                4096
             )? as usize,
             "policy_verification_depth_plies" => self.options.policy_verification_depth_plies = parse_integer(
                 &option_value,
                 0,
-                3,
+                3
             )? as i32,
             "policy_uncertainty_percent" => self.options.policy_uncertainty_percent = parse_integer(
                 &option_value,
                 0,
-                100,
+                100
             )? as i32,
             "aggression_margin_centipawns" => self.options.aggression_margin_centipawns = parse_integer(
                 &option_value,
                 0,
-                100,
+                100
             )? as i32,
             "is_selective_search_enabled" => {
                 if (option_value != "true") && (option_value != "false") {
@@ -332,7 +332,7 @@ impl<
             "Move Overhead" => self.move_overhead_milliseconds = parse_integer(
                 &option_value,
                 0,
-                5000,
+                5000
             )?,
             "Ponder" => {
                 if (option_value != "true") && (option_value != "false") {
@@ -359,11 +359,11 @@ impl<
                     &self.output,
                     &format!(
                         "info string Loaded network fingerprint {} {training_status}",
-                        self.network.get_fingerprint(),
-                    ),
+                        self.network.get_fingerprint()
+                    )
                 )?;
             }
-            _ => return Err(EngineError::create_invalid_input("Failed to set an unsupported engine option.")),
+            _ => return Err(EngineError::create_invalid_input("Failed to set an unsupported engine option."))
         }
 
         return Ok(());
@@ -371,13 +371,13 @@ impl<
 
     fn start_search(
         &mut self,
-        tokens: &[&str],
+        tokens: &[&str]
     ) -> EngineResult<()> {
         self.stop_search()?;
         let limits = parse_search_limits(
             tokens,
             &mut self.position,
-            self.move_overhead_milliseconds,
+            self.move_overhead_milliseconds
         )?;
         self.active_time_budget = limits.time;
         self.control.start_search(&limits);
@@ -395,7 +395,7 @@ impl<
                     &network,
                     &mut table_guard,
                     &control,
-                    options,
+                    options
                 )?;
                 let mut output_error = None;
                 let search_result = search.run_search(
@@ -405,16 +405,16 @@ impl<
                         if output_error.is_none() {
                             if let Err(error) = report_search(
                                 &output,
-                                report,
+                                report
                             ) {
                                 output_error = Some(error);
                                 control.should_stop.store(
                                     true,
-                                    Ordering::SeqCst,
+                                    Ordering::SeqCst
                                 );
                             }
                         }
-                    },
+                    }
                 )?;
 
                 if let Some(error) = output_error {
@@ -429,7 +429,7 @@ impl<
                 Err(error) => {
                     write_line(
                         &output,
-                        &format!("info string Search failed: {error}"),
+                        &format!("info string Search failed: {error}")
                     )?;
                     let mut fallback = root;
                     let moves = fallback.generate_legal_moves(false)?;
@@ -440,8 +440,8 @@ impl<
                         &output,
                         &format!(
                             "bestmove {}",
-                            best_move.get_uci(),
-                        ),
+                            best_move.get_uci()
+                        )
                     )?;
 
                     return Ok(());
@@ -457,19 +457,19 @@ impl<
             drop(completion_guard);
             let mut bestmove = format!(
                 "bestmove {}",
-                search_result.best_move.get_uci(),
+                search_result.best_move.get_uci()
             );
 
             if search_result.principal_variation.len() >= 2 {
                 bestmove.push_str(&format!(
                     " ponder {}",
-                    search_result.principal_variation[1].get_uci(),
+                    search_result.principal_variation[1].get_uci()
                 ));
             }
 
             return write_line(
                 &output,
-                &bestmove,
+                &bestmove
             );
         })?);
 
@@ -478,13 +478,13 @@ impl<
 
     fn execute_command(
         &mut self,
-        tokens: &[&str],
+        tokens: &[&str]
     ) -> EngineResult<bool> {
         match tokens[0] {
             "uci" => {
                 let identity = format!(
                     "id name alekhine {}",
-                    env!("CARGO_PKG_VERSION"),
+                    env!("CARGO_PKG_VERSION")
                 );
 
                 for line in [
@@ -502,17 +502,17 @@ impl<
                     "option name aggression_margin_centipawns type spin default 15 min 0 max 100",
                     "option name is_selective_search_enabled type check default true",
                     "option name EvalFile type string default <bootstrap>",
-                    "uciok",
+                    "uciok"
                 ] {
                     write_line(
                         &self.output,
-                        line,
+                        line
                     )?;
                 }
             }
             "isready" => write_line(
                 &self.output,
-                "readyok",
+                "readyok"
             )?,
             "ucinewgame" => {
                 self.stop_search()?;
@@ -541,8 +541,8 @@ impl<
             "debug" => (),
             _ => write_line(
                 &self.output,
-                "info string Ignored an unsupported command.",
-            )?,
+                "info string Ignored an unsupported command."
+            )?
         }
 
         return Ok(true);
@@ -556,12 +556,12 @@ impl<
                 Err(EngineError::INVALID_INPUT(message)) => {
                     write_line(
                         &self.output,
-                        &format!("info string {message}"),
+                        &format!("info string {message}")
                     )?;
 
                     continue;
                 }
-                Err(error) => return Err(error),
+                Err(error) => return Err(error)
             };
 
             let tokens: Vec<&str> = command.split_whitespace().collect();
@@ -575,8 +575,8 @@ impl<
                 Ok(false) => return Ok(()),
                 Err(error) => write_line(
                     &self.output,
-                    &format!("info string {error}"),
-                )?,
+                    &format!("info string {error}")
+                )?
             }
         }
 

@@ -1,21 +1,21 @@
 use std::fs::{
     File,
-    OpenOptions,
+    OpenOptions
 };
 use std::io::{
     BufWriter,
     Read,
-    Write,
+    Write
 };
 use std::path::Path;
 use std::sync::{
     Arc,
-    OnceLock,
+    OnceLock
 };
 
 use crate::chess::fingerprint::{
     compute_byte_fingerprint,
-    update_byte_fingerprint,
+    update_byte_fingerprint
 };
 use crate::chess::position::Position;
 use crate::chess::tactical::can_attack_square;
@@ -23,7 +23,7 @@ use crate::chess::types::{
     BOARD_SQUARE_COUNT,
     Color,
     EngineError,
-    EngineResult,
+    EngineResult
 };
 
 pub const STOCKFISH_VERSION: u32 = 0x7af32f20;
@@ -55,7 +55,7 @@ static THREAT_GEOMETRY: OnceLock<ThreatGeometry> = OnceLock::new();
 
 struct ByteCursor<'a> {
     bytes: &'a [u8],
-    offset: usize,
+    offset: usize
 }
 
 fn create_format_error() -> EngineError {
@@ -65,7 +65,7 @@ fn create_format_error() -> EngineError {
 impl<'a> ByteCursor<'a> {
     fn read_bytes(
         &mut self,
-        count: usize,
+        count: usize
     ) -> EngineResult<&'a [u8]> {
         let end = self.offset.checked_add(count).ok_or_else(create_format_error)?;
         let bytes = self.bytes.get(self.offset..end).ok_or_else(create_format_error)?;
@@ -81,7 +81,7 @@ impl<'a> ByteCursor<'a> {
     fn read_compressed<T>(
         &mut self,
         count: usize,
-        maximum_byte_count: usize,
+        maximum_byte_count: usize
     ) -> EngineResult<Vec<T>>
     where
         T: TryFrom<i64>,
@@ -139,14 +139,14 @@ impl<'a> ByteCursor<'a> {
 pub(crate) struct DenseLayer {
     pub(crate) biases: Vec<i32>,
     pub(crate) weights: Vec<i8>,
-    pub(crate) input_count: usize,
+    pub(crate) input_count: usize
 }
 
 impl DenseLayer {
     fn read_layer(
         cursor: &mut ByteCursor<'_>,
         input_count: usize,
-        output_count: usize,
+        output_count: usize
     ) -> EngineResult<Self> {
         let mut biases = Vec::with_capacity(output_count);
 
@@ -165,19 +165,19 @@ impl DenseLayer {
         return Ok(Self {
             biases,
             weights,
-            input_count,
+            input_count
         });
     }
 
     fn calculate_outputs(
         &self,
-        inputs: &[u8],
+        inputs: &[u8]
     ) -> Vec<i32> {
         return self.biases.iter().enumerate().map(|(output_index, &bias)| {
             let weights = &self.weights[output_index * self.input_count..(output_index + 1) * self.input_count];
             let sum = weights.iter().zip(inputs).fold(
                 i64::from(bias),
-                |sum, (&weight, &input)| sum + i64::from(weight) * i64::from(input),
+                |sum, (&weight, &input)| sum + i64::from(weight) * i64::from(input)
             );
 
             return sum as i32;
@@ -186,7 +186,7 @@ impl DenseLayer {
 
     fn append_bytes(
         &self,
-        bytes: &mut Vec<u8>,
+        bytes: &mut Vec<u8>
     ) {
         for bias in &self.biases {
             bytes.extend_from_slice(&bias.to_le_bytes());
@@ -198,14 +198,14 @@ impl DenseLayer {
 
 #[derive(Clone)]
 pub(crate) struct DenseStack {
-    pub(crate) layers: [DenseLayer; 3],
+    pub(crate) layers: [DenseLayer; 3]
 }
 
 struct FeatureTransformer {
     biases: Vec<i16>,
     piece_weights: Vec<i16>,
     threat_weights: Vec<i8>,
-    psqt_weights: Vec<i32>,
+    psqt_weights: Vec<i32>
 }
 
 #[derive(Clone)]
@@ -215,39 +215,39 @@ pub struct StockfishNetwork {
     dense_offset: usize,
     prefix_fingerprint: u64,
     hidden_width: usize,
-    pub(crate) stacks: [DenseStack; STOCKFISH_BUCKET_COUNT],
+    pub(crate) stacks: [DenseStack; STOCKFISH_BUCKET_COUNT]
 }
 
 pub struct StockfishFeatures {
     pub inputs: Vec<u8>,
     pub psqt_scores: [i32; STOCKFISH_BUCKET_COUNT],
     pub bucket_index: usize,
-    pub centipawn_scale: f64,
+    pub centipawn_scale: f64
 }
 
 #[derive(
     Clone,
-    Copy,
+    Copy
 )]
 pub struct StockfishEvaluation {
     pub psqt_score: i32,
     pub positional_score: i32,
-    pub centipawn_score: i32,
+    pub centipawn_score: i32
 }
 
 struct ThreatGeometry {
     attacks: [[u64; BOARD_SQUARE_COUNT]; 12],
     square_offsets: [[usize; BOARD_SQUARE_COUNT]; 12],
     edge_counts: [usize; 12],
-    piece_offsets: [usize; 12],
+    piece_offsets: [usize; 12]
 }
 
 fn get_target_types(piece_type: usize) -> &'static [usize] {
     match piece_type {
-        1 => return &[1, 2, 4,],
-        3 | 4 => return &[1, 2, 3, 4, 6,],
-        6 => return &[1, 2, 3, 4,],
-        _ => return &[1, 2, 3, 4, 5, 6,],
+        1 => return &[1, 2, 4],
+        3 | 4 => return &[1, 2, 3, 4, 6],
+        6 => return &[1, 2, 3, 4],
+        _ => return &[1, 2, 3, 4, 5, 6]
     }
 }
 
@@ -256,7 +256,7 @@ fn build_threat_geometry() -> ThreatGeometry {
         attacks: [[0; BOARD_SQUARE_COUNT]; 12],
         square_offsets: [[0; BOARD_SQUARE_COUNT]; 12],
         edge_counts: [0; 12],
-        piece_offsets: [0; 12],
+        piece_offsets: [0; 12]
     };
     let mut total_feature_count = 0;
 
@@ -278,7 +278,7 @@ fn build_threat_geometry() -> ThreatGeometry {
                 if can_attack_square(
                     &board,
                     origin,
-                    destination,
+                    destination
                 ) {
                     geometry.attacks[piece_index][origin] |= 1_u64 << destination;
                 }
@@ -292,7 +292,7 @@ fn build_threat_geometry() -> ThreatGeometry {
 
     assert_eq!(
         total_feature_count,
-        THREAT_FEATURE_COUNT,
+        THREAT_FEATURE_COUNT
     );
 
     return geometry;
@@ -300,7 +300,7 @@ fn build_threat_geometry() -> ThreatGeometry {
 
 fn get_king_square(
     board: &[i32; BOARD_SQUARE_COUNT],
-    perspective: usize,
+    perspective: usize
 ) -> usize {
     let king = if perspective == 0 { 6 } else { -6 };
 
@@ -309,11 +309,11 @@ fn get_king_square(
 
 fn encode_piece_features(
     board: &[i32; BOARD_SQUARE_COUNT],
-    perspective: usize,
+    perspective: usize
 ) -> Vec<usize> {
     let king_square = get_king_square(
         board,
-        perspective,
+        perspective
     );
     let rank_orientation = perspective * 56;
     let file_orientation = if king_square % 8 < 4 { 7 } else { 0 };
@@ -335,17 +335,17 @@ fn encode_piece_features(
 
 fn encode_threat_features(
     board: &[i32; BOARD_SQUARE_COUNT],
-    perspective: usize,
+    perspective: usize
 ) -> Vec<usize> {
     let geometry = THREAT_GEOMETRY.get_or_init(build_threat_geometry);
     let king_square = get_king_square(
         board,
-        perspective,
+        perspective
     );
     let orientation = perspective * 56 + if king_square % 8 >= 4 { 7 } else { 0 };
     let mut features = Vec::new();
 
-    for (origin, &attacker,) in board.iter().enumerate() {
+    for (origin, &attacker) in board.iter().enumerate() {
         if attacker == 0 {
             continue;
         }
@@ -356,11 +356,11 @@ fn encode_threat_features(
         let target_types = get_target_types(attacker_type);
         let oriented_origin = origin ^ orientation;
 
-        for (destination, &target,) in board.iter().enumerate() {
+        for (destination, &target) in board.iter().enumerate() {
             if (target == 0) || !can_attack_square(
                 board,
                 origin,
-                destination,
+                destination
             ) {
                 continue;
             }
@@ -393,11 +393,11 @@ fn encode_threat_features(
 }
 
 pub fn calculate_stockfish_centipawn_scale(board: &[i32; BOARD_SQUARE_COUNT]) -> f64 {
-    let material_weights = [0, 1, 3, 3, 5, 9, 0,];
+    let material_weights = [0, 1, 3, 3, 5, 9, 0];
     let material: i32 = board.iter().map(|piece| material_weights[piece.unsigned_abs() as usize]).sum();
     let normalized_material = material.clamp(
         17,
-        78,
+        78
     ) as f64 / 58.0;
     let normalization = -72.32565836 * normalized_material.powi(3)
         + 185.93832038 * normalized_material.powi(2)
@@ -428,7 +428,7 @@ impl StockfishNetwork {
 
         let mut cursor = ByteCursor {
             bytes: &bytes,
-            offset: 0,
+            offset: 0
         };
 
         if cursor.read_unsigned()? != STOCKFISH_VERSION {
@@ -439,7 +439,7 @@ impl StockfishNetwork {
         let hidden_width = match network_hash {
             BIG_NETWORK_HASH => 1024,
             SMALL_NETWORK_HASH => 128,
-            _ => return Err(create_format_error()),
+            _ => return Err(create_format_error())
         };
         let description_length = cursor.read_unsigned()? as usize;
 
@@ -457,7 +457,7 @@ impl StockfishNetwork {
 
         let biases = cursor.read_compressed::<i16>(
             hidden_width,
-            3,
+            3
         )?;
         let threat_weights = if is_big {
             cursor.read_bytes(THREAT_FEATURE_COUNT * hidden_width)?.iter().map(|&weight| weight as i8).collect()
@@ -466,12 +466,12 @@ impl StockfishNetwork {
         };
         let piece_weights = cursor.read_compressed::<i16>(
             PIECE_FEATURE_COUNT * hidden_width,
-            3,
+            3
         )?;
         let psqt_count = (PIECE_FEATURE_COUNT + if is_big { THREAT_FEATURE_COUNT } else { 0 }) * STOCKFISH_BUCKET_COUNT;
         let psqt_weights = cursor.read_compressed::<i32>(
             psqt_count,
-            5,
+            5
         )?;
 
         if psqt_weights.iter().any(|parameter| parameter.unsigned_abs() > MAXIMUM_PSQT_WEIGHT) {
@@ -491,19 +491,19 @@ impl StockfishNetwork {
                     DenseLayer::read_layer(
                         &mut cursor,
                         hidden_width,
-                        DENSE_FIRST_OUTPUT_COUNT,
+                        DENSE_FIRST_OUTPUT_COUNT
                     )?,
                     DenseLayer::read_layer(
                         &mut cursor,
                         DENSE_INPUT_STRIDE,
-                        DENSE_SECOND_OUTPUT_COUNT,
+                        DENSE_SECOND_OUTPUT_COUNT
                     )?,
                     DenseLayer::read_layer(
                         &mut cursor,
                         DENSE_INPUT_STRIDE,
-                        1,
-                    )?,
-                ],
+                        1
+                    )?
+                ]
             });
         }
 
@@ -519,12 +519,12 @@ impl StockfishNetwork {
                 biases,
                 piece_weights,
                 threat_weights,
-                psqt_weights,
+                psqt_weights
             }),
             dense_offset,
             prefix_fingerprint,
             hidden_width,
-            stacks: stacks.try_into().map_err(|_| create_format_error())?,
+            stacks: stacks.try_into().map_err(|_| create_format_error())?
         });
     }
 
@@ -555,7 +555,7 @@ impl StockfishNetwork {
         let mut fingerprint = self.prefix_fingerprint;
         update_byte_fingerprint(
             &mut fingerprint,
-            &self.encode_dense_bytes(),
+            &self.encode_dense_bytes()
         );
 
         return fingerprint;
@@ -563,7 +563,7 @@ impl StockfishNetwork {
 
     pub fn save_network(
         &self,
-        path: &Path,
+        path: &Path
     ) -> EngineResult<()> {
         let file = OpenOptions::new().write(true).create_new(true).open(path)?;
         let mut output = BufWriter::new(file);
@@ -577,7 +577,7 @@ impl StockfishNetwork {
     pub fn build_features(
         &self,
         board: &[i32; BOARD_SQUARE_COUNT],
-        side: Color,
+        side: Color
     ) -> StockfishFeatures {
         let is_big = self.hidden_width == MAXIMUM_HIDDEN_WIDTH;
         let mut sums = [[0_i16; MAXIMUM_HIDDEN_WIDTH]; 2];
@@ -587,19 +587,19 @@ impl StockfishNetwork {
             sums[perspective][..self.hidden_width].copy_from_slice(&self.transformer.biases);
             let piece_features = encode_piece_features(
                 board,
-                perspective,
+                perspective
             );
 
             for feature in piece_features {
                 let weights = &self.transformer.piece_weights[feature * self.hidden_width..(feature + 1) * self.hidden_width];
 
-                for (activation, &weight,) in sums[perspective][..self.hidden_width].iter_mut().zip(weights) {
+                for (activation, &weight) in sums[perspective][..self.hidden_width].iter_mut().zip(weights) {
                     *activation = activation.wrapping_add(weight);
                 }
 
                 let psqt_feature = feature + if is_big { THREAT_FEATURE_COUNT } else { 0 };
 
-                for (bucket, sum,) in psqt_sums[perspective].iter_mut().enumerate() {
+                for (bucket, sum) in psqt_sums[perspective].iter_mut().enumerate() {
                     *sum += i64::from(self.transformer.psqt_weights[psqt_feature * STOCKFISH_BUCKET_COUNT + bucket]);
                 }
             }
@@ -607,15 +607,15 @@ impl StockfishNetwork {
             if is_big {
                 for feature in encode_threat_features(
                     board,
-                    perspective,
+                    perspective
                 ) {
                     let weights = &self.transformer.threat_weights[feature * self.hidden_width..(feature + 1) * self.hidden_width];
 
-                    for (activation, &weight,) in sums[perspective][..self.hidden_width].iter_mut().zip(weights) {
+                    for (activation, &weight) in sums[perspective][..self.hidden_width].iter_mut().zip(weights) {
                         *activation = activation.wrapping_add(i16::from(weight));
                     }
 
-                    for (bucket, sum,) in psqt_sums[perspective].iter_mut().enumerate() {
+                    for (bucket, sum) in psqt_sums[perspective].iter_mut().enumerate() {
                         *sum += i64::from(self.transformer.psqt_weights[feature * STOCKFISH_BUCKET_COUNT + bucket]);
                     }
                 }
@@ -630,15 +630,15 @@ impl StockfishNetwork {
         let mut inputs = Vec::with_capacity(self.hidden_width);
         let activation_limit = if is_big { 255 } else { 254 };
 
-        for perspective in [moving_side, moving_side ^ 1,] {
+        for perspective in [moving_side, moving_side ^ 1] {
             for channel in 0..self.hidden_width / 2 {
                 let first = i32::from(sums[perspective][channel]).clamp(
                     0,
-                    activation_limit,
+                    activation_limit
                 );
                 let second = i32::from(sums[perspective][channel + self.hidden_width / 2]).clamp(
                     0,
-                    activation_limit,
+                    activation_limit
                 );
                 inputs.push(((first * second) / 512) as u8);
             }
@@ -651,14 +651,14 @@ impl StockfishNetwork {
             inputs,
             psqt_scores,
             bucket_index: (piece_count.saturating_sub(1) / 4).min(STOCKFISH_BUCKET_COUNT - 1),
-            centipawn_scale: calculate_stockfish_centipawn_scale(board),
+            centipawn_scale: calculate_stockfish_centipawn_scale(board)
         };
     }
 
     pub fn evaluate_features(
         &self,
         features: &StockfishFeatures,
-        bucket_index: usize,
+        bucket_index: usize
     ) -> StockfishEvaluation {
         let stack = &self.stacks[bucket_index];
         let first_outputs = stack.layers[0].calculate_outputs(&features.inputs);
@@ -669,14 +669,14 @@ impl StockfishNetwork {
             second_inputs[channel] = ((activation * activation) >> 19).min(127) as u8;
             second_inputs[channel + DENSE_FIRST_OUTPUT_COUNT - 1] = (first_outputs[channel] >> 6).clamp(
                 0,
-                127,
+                127
             ) as u8;
         }
 
         let second_outputs = stack.layers[1].calculate_outputs(&second_inputs);
         let final_inputs: Vec<u8> = second_outputs.iter().map(|&activation| (activation >> 6).clamp(
             0,
-            127,
+            127
         ) as u8).collect();
         let output = stack.layers[2].calculate_outputs(&final_inputs)[0];
         let forward_score = i64::from(first_outputs[DENSE_FIRST_OUTPUT_COUNT - 1]) * 9600 / 8128;
@@ -684,29 +684,29 @@ impl StockfishNetwork {
         let psqt_score = features.psqt_scores[bucket_index];
         let centipawn_score = ((f64::from(psqt_score) + f64::from(positional_score)) * features.centipawn_scale).round().clamp(
             -20000.0,
-            20000.0,
+            20000.0
         ) as i32;
 
         return StockfishEvaluation {
             psqt_score,
             positional_score,
-            centipawn_score,
+            centipawn_score
         };
     }
 
     pub fn evaluate_position(
         &self,
-        position: &Position,
+        position: &Position
     ) -> i32 {
         let board = std::array::from_fn(|square| position.get_piece(square as i32));
         let features = self.build_features(
             &board,
-            position.get_side_to_move(),
+            position.get_side_to_move()
         );
 
         return self.evaluate_features(
             &features,
-            features.bucket_index,
+            features.bucket_index
         ).centipawn_score;
     }
 }
@@ -716,7 +716,7 @@ mod tests {
     use super::{
         ByteCursor,
         DenseLayer,
-        LEB_MAGIC,
+        LEB_MAGIC
     };
 
     fn create_compressed_bytes(payload: &[u8]) -> Vec<u8> {
@@ -729,46 +729,46 @@ mod tests {
 
     #[test]
     fn test_signed_compression_decodes_boundaries() {
-        let bytes = create_compressed_bytes(&[0x80, 0x80, 0x7e, 0x7f, 0x00, 0xff, 0xff, 0x01,]);
+        let bytes = create_compressed_bytes(&[0x80, 0x80, 0x7e, 0x7f, 0x00, 0xff, 0xff, 0x01]);
         let mut cursor = ByteCursor {
             bytes: &bytes,
-            offset: 0,
+            offset: 0
         };
         assert_eq!(
             cursor.read_compressed::<i16>(
                 4,
-                3,
+                3
             ).unwrap(),
-            vec![i16::MIN, -1, 0, i16::MAX,],
+            vec![i16::MIN, -1, 0, i16::MAX]
         );
     }
 
     #[test]
     fn test_signed_compression_rejects_overflow_and_unterminated_values() {
-        for payload in [&[0x80, 0x80, 0x02,][..], &[0x80, 0x80, 0x80,][..], &[0x80,][..],] {
+        for payload in [&[0x80, 0x80, 0x02][..], &[0x80, 0x80, 0x80][..], &[0x80][..]] {
             let bytes = create_compressed_bytes(payload);
             let mut cursor = ByteCursor {
                 bytes: &bytes,
-                offset: 0,
+                offset: 0
             };
             assert!(cursor.read_compressed::<i16>(
                 1,
-                3,
+                3
             ).is_err());
         }
     }
 
     #[test]
     fn test_signed_compression_rejects_unconsumed_and_truncated_payloads() {
-        for payload in [&[0, 0,][..], &[0x80,][..],] {
+        for payload in [&[0, 0][..], &[0x80][..]] {
             let bytes = create_compressed_bytes(payload);
             let mut cursor = ByteCursor {
                 bytes: &bytes,
-                offset: 0,
+                offset: 0
             };
             assert!(cursor.read_compressed::<i16>(
                 1,
-                3,
+                3
             ).is_err());
         }
     }
@@ -776,13 +776,13 @@ mod tests {
     #[test]
     fn test_dense_affine_uses_signed_weights_and_wide_accumulation() {
         let layer = DenseLayer {
-            biases: vec![-100, 100,],
-            weights: vec![-128, 127, 127, -128,],
-            input_count: 2,
+            biases: vec![-100, 100],
+            weights: vec![-128, 127, 127, -128],
+            input_count: 2
         };
         assert_eq!(
-            layer.calculate_outputs(&[127, 100,]),
-            vec![-3656, 3429,],
+            layer.calculate_outputs(&[127, 100]),
+            vec![-3656, 3429]
         );
     }
 }

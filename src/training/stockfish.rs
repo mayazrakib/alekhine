@@ -14,7 +14,7 @@ use crate::evaluation::stockfish_network::{
     DenseStack,
     STOCKFISH_BUCKET_COUNT,
     StockfishFeatures,
-    StockfishNetwork,
+    StockfishNetwork
 };
 use crate::training::native::{
     ADAM_EPSILON,
@@ -25,11 +25,11 @@ use crate::training::native::{
     load_training_dataset,
     RandomSequence,
     TrainingOptions,
-    WEIGHT_DECAY,
+    WEIGHT_DECAY
 };
 use crate::chess::types::{
     EngineError,
-    EngineResult,
+    EngineResult
 };
 
 const MAXIMUM_BIAS_MAGNITUDE: f64 = 100_000_000.0 / DENSE_BIAS_SCALE;
@@ -43,25 +43,25 @@ pub struct StockfishTrainingReport {
     pub best_validation_loss: f64,
     pub changed_parameter_count: usize,
     pub trainable_parameter_count: usize,
-    pub maximum_quantization_error_centipawns: f64,
+    pub maximum_quantization_error_centipawns: f64
 }
 
 #[derive(Clone)]
 struct FloatingLayer {
     biases: Vec<f64>,
     weights: Vec<f64>,
-    input_count: usize,
+    input_count: usize
 }
 
 #[derive(Clone)]
 struct FloatingStack {
-    layers: [FloatingLayer; 3],
+    layers: [FloatingLayer; 3]
 }
 
 struct CachedRecord {
     features: StockfishFeatures,
     value_target: f32,
-    is_validation: bool,
+    is_validation: bool
 }
 
 struct ForwardPass {
@@ -70,7 +70,7 @@ struct ForwardPass {
     second_inputs: Vec<f64>,
     second_outputs: Vec<f64>,
     final_inputs: Vec<f64>,
-    centipawn_score: f64,
+    centipawn_score: f64
 }
 
 fn import_dense_stack(stack: &DenseStack) -> FloatingStack {
@@ -78,8 +78,8 @@ fn import_dense_stack(stack: &DenseStack) -> FloatingStack {
         layers: std::array::from_fn(|index| FloatingLayer {
             biases: stack.layers[index].biases.iter().map(|&bias| f64::from(bias) / DENSE_BIAS_SCALE).collect(),
             weights: stack.layers[index].weights.iter().map(|&weight| f64::from(weight) / DENSE_WEIGHT_SCALE).collect(),
-            input_count: stack.layers[index].input_count,
-        }),
+            input_count: stack.layers[index].input_count
+        })
     };
 }
 
@@ -88,33 +88,33 @@ fn create_zero_stack(stack: &FloatingStack) -> FloatingStack {
         layers: std::array::from_fn(|index| FloatingLayer {
             biases: vec![0.0; stack.layers[index].biases.len()],
             weights: vec![0.0; stack.layers[index].weights.len()],
-            input_count: stack.layers[index].input_count,
-        }),
+            input_count: stack.layers[index].input_count
+        })
     };
 }
 
 fn calculate_layer_outputs(
     layer: &FloatingLayer,
-    inputs: &[f64],
+    inputs: &[f64]
 ) -> Vec<f64> {
     return layer.biases.iter().enumerate().map(|(output_index, &bias)| {
         let weights = &layer.weights[output_index * layer.input_count..(output_index + 1) * layer.input_count];
 
         return weights.iter().zip(inputs).fold(
             bias,
-            |sum, (&weight, &input)| sum + weight * input,
+            |sum, (&weight, &input)| sum + weight * input
         );
     }).collect();
 }
 
 fn calculate_forward_pass(
     stack: &FloatingStack,
-    features: &StockfishFeatures,
+    features: &StockfishFeatures
 ) -> ForwardPass {
     let inputs: Vec<f64> = features.inputs.iter().map(|&activation| f64::from(activation) / 127.0).collect();
     let first_outputs = calculate_layer_outputs(
         &stack.layers[0],
-        &inputs,
+        &inputs
     );
     let mut second_inputs = vec![0.0; DENSE_INPUT_STRIDE];
 
@@ -122,21 +122,21 @@ fn calculate_forward_pass(
         second_inputs[channel] = (first_outputs[channel].powi(2) * SQUARED_ACTIVATION_FACTOR).min(1.0);
         second_inputs[channel + DENSE_FIRST_OUTPUT_COUNT - 1] = first_outputs[channel].clamp(
             0.0,
-            1.0,
+            1.0
         );
     }
 
     let second_outputs = calculate_layer_outputs(
         &stack.layers[1],
-        &second_inputs,
+        &second_inputs
     );
     let final_inputs: Vec<f64> = second_outputs.iter().map(|&activation| activation.clamp(
         0.0,
-        1.0,
+        1.0
     )).collect();
     let final_output = calculate_layer_outputs(
         &stack.layers[2],
-        &final_inputs,
+        &final_inputs
     )[0];
     let native_score = f64::from(features.psqt_scores[features.bucket_index])
         + DENSE_OUTPUT_SCALE * final_output
@@ -148,7 +148,7 @@ fn calculate_forward_pass(
         second_inputs,
         second_outputs,
         final_inputs,
-        centipawn_score: native_score * features.centipawn_scale,
+        centipawn_score: native_score * features.centipawn_scale
     };
 }
 
@@ -156,14 +156,14 @@ fn add_layer_gradients(
     layer: &FloatingLayer,
     inputs: &[f64],
     output_gradients: &[f64],
-    gradients: &mut FloatingLayer,
+    gradients: &mut FloatingLayer
 ) -> Vec<f64> {
     let mut input_gradients = vec![0.0; layer.input_count];
 
-    for (output_index, &gradient,) in output_gradients.iter().enumerate() {
+    for (output_index, &gradient) in output_gradients.iter().enumerate() {
         gradients.biases[output_index] += gradient;
 
-        for (input_index, &input,) in inputs.iter().enumerate() {
+        for (input_index, &input) in inputs.iter().enumerate() {
             let parameter_index = output_index * layer.input_count + input_index;
             gradients.weights[parameter_index] += gradient * input;
             input_gradients[input_index] += gradient * layer.weights[parameter_index];
@@ -176,16 +176,16 @@ fn add_layer_gradients(
 fn compute_loss_gradient(
     stack: &FloatingStack,
     record: &CachedRecord,
-    gradients: Option<&mut FloatingStack>,
+    gradients: Option<&mut FloatingStack>
 ) -> f64 {
     let forward = calculate_forward_pass(
         stack,
-        &record.features,
+        &record.features
     );
     let probability = compute_sigmoid((forward.centipawn_score / f64::from(NEURAL_SCORE_SCALE)) as f32);
     let loss = f64::from(compute_cross_entropy(
         probability,
-        record.value_target,
+        record.value_target
     ));
     let Some(gradients) = gradients else {
         return loss;
@@ -196,7 +196,7 @@ fn compute_loss_gradient(
         &stack.layers[2],
         &forward.final_inputs,
         &[native_gradient * DENSE_OUTPUT_SCALE],
-        &mut gradients.layers[2],
+        &mut gradients.layers[2]
     );
     let second_gradients: Vec<f64> = final_gradients.iter().zip(&forward.second_outputs).map(|(&gradient, &activation)| {
         return if (activation > 0.0) && (activation < 1.0) { gradient } else { 0.0 };
@@ -205,7 +205,7 @@ fn compute_loss_gradient(
         &stack.layers[1],
         &forward.second_inputs,
         &second_gradients,
-        &mut gradients.layers[1],
+        &mut gradients.layers[1]
     );
     let mut first_gradients = vec![0.0; DENSE_FIRST_OUTPUT_COUNT];
 
@@ -226,7 +226,7 @@ fn compute_loss_gradient(
         &stack.layers[0],
         &forward.inputs,
         &first_gradients,
-        &mut gradients.layers[0],
+        &mut gradients.layers[0]
     );
 
     return loss;
@@ -234,20 +234,20 @@ fn compute_loss_gradient(
 
 fn quantize_stacks(
     source: &StockfishNetwork,
-    stacks: &[FloatingStack; STOCKFISH_BUCKET_COUNT],
+    stacks: &[FloatingStack; STOCKFISH_BUCKET_COUNT]
 ) -> StockfishNetwork {
     let mut network = source.clone();
 
-    for (bucket_index, stack,) in stacks.iter().enumerate() {
-        for (layer_index, layer,) in stack.layers.iter().enumerate() {
-            for (parameter, &bias,) in network.stacks[bucket_index].layers[layer_index].biases.iter_mut().zip(&layer.biases) {
+    for (bucket_index, stack) in stacks.iter().enumerate() {
+        for (layer_index, layer) in stack.layers.iter().enumerate() {
+            for (parameter, &bias) in network.stacks[bucket_index].layers[layer_index].biases.iter_mut().zip(&layer.biases) {
                 *parameter = (bias * DENSE_BIAS_SCALE).round() as i32;
             }
 
-            for (parameter, &weight,) in network.stacks[bucket_index].layers[layer_index].weights.iter_mut().zip(&layer.weights) {
+            for (parameter, &weight) in network.stacks[bucket_index].layers[layer_index].weights.iter_mut().zip(&layer.weights) {
                 *parameter = (weight * DENSE_WEIGHT_SCALE).round().clamp(
                     -128.0,
-                    127.0,
+                    127.0
                 ) as i8;
             }
         }
@@ -258,7 +258,7 @@ fn quantize_stacks(
 
 fn compute_validation_loss(
     network: &StockfishNetwork,
-    records: &[CachedRecord],
+    records: &[CachedRecord]
 ) -> f64 {
     let mut total_loss = 0.0;
     let mut record_count = 0;
@@ -266,11 +266,11 @@ fn compute_validation_loss(
     for record in records.iter().filter(|record| record.is_validation) {
         let score = network.evaluate_features(
             &record.features,
-            record.features.bucket_index,
+            record.features.bucket_index
         ).centipawn_score;
         total_loss += f64::from(compute_cross_entropy(
             compute_sigmoid(score as f32 / NEURAL_SCORE_SCALE as f32),
-            record.value_target,
+            record.value_target
         ));
         record_count += 1;
     }
@@ -284,11 +284,11 @@ fn update_parameter(
     first_moment: &mut f64,
     second_moment: &mut f64,
     correction_factors: [f64; 2],
-    options: &TrainingOptions,
+    options: &TrainingOptions
 ) {
     let gradient = gradient.clamp(
         -1.0,
-        1.0,
+        1.0
     );
     *first_moment = f64::from(ADAM_FIRST_DECAY) * *first_moment + (1.0 - f64::from(ADAM_FIRST_DECAY)) * gradient;
     *second_moment = f64::from(ADAM_SECOND_DECAY) * *second_moment + (1.0 - f64::from(ADAM_SECOND_DECAY)) * gradient.powi(2);
@@ -305,30 +305,30 @@ fn update_stack(
     second_moments: &mut FloatingStack,
     batch_count: usize,
     step_count: u64,
-    options: &TrainingOptions,
+    options: &TrainingOptions
 ) -> EngineResult<()> {
     let correction_factors = [
         1.0 - f64::from(ADAM_FIRST_DECAY).powf(step_count as f64),
-        1.0 - f64::from(ADAM_SECOND_DECAY).powf(step_count as f64),
+        1.0 - f64::from(ADAM_SECOND_DECAY).powf(step_count as f64)
     ];
 
-    for (layer_index, layer,) in stack.layers.iter_mut().enumerate() {
-        for (index, parameter,) in layer.biases.iter_mut().enumerate() {
+    for (layer_index, layer) in stack.layers.iter_mut().enumerate() {
+        for (index, parameter) in layer.biases.iter_mut().enumerate() {
             update_parameter(
                 parameter,
                 gradients.layers[layer_index].biases[index] / batch_count as f64,
                 &mut first_moments.layers[layer_index].biases[index],
                 &mut second_moments.layers[layer_index].biases[index],
                 correction_factors,
-                options,
+                options
             );
             *parameter = parameter.clamp(
                 -MAXIMUM_BIAS_MAGNITUDE,
-                MAXIMUM_BIAS_MAGNITUDE,
+                MAXIMUM_BIAS_MAGNITUDE
             );
         }
 
-        for (index, parameter,) in layer.weights.iter_mut().enumerate() {
+        for (index, parameter) in layer.weights.iter_mut().enumerate() {
             if (layer_index == 1) && (index % layer.input_count >= DENSE_SECOND_INPUT_COUNT) {
                 continue;
             }
@@ -339,11 +339,11 @@ fn update_stack(
                 &mut first_moments.layers[layer_index].weights[index],
                 &mut second_moments.layers[layer_index].weights[index],
                 correction_factors,
-                options,
+                options
             );
             *parameter = parameter.clamp(
                 -128.0 / DENSE_WEIGHT_SCALE,
-                127.0 / DENSE_WEIGHT_SCALE,
+                127.0 / DENSE_WEIGHT_SCALE
             );
         }
 
@@ -360,7 +360,7 @@ pub fn fine_tune_stockfish(
     dataset_path: &Path,
     output_path: &Path,
     options: &TrainingOptions,
-    observer: &mut dyn FnMut(&str),
+    observer: &mut dyn FnMut(&str)
 ) -> EngineResult<StockfishTrainingReport> {
     let manifest_path = output_path.with_extension("training.json");
 
@@ -375,7 +375,7 @@ pub fn fine_tune_stockfish(
     let source_fingerprint = source.get_fingerprint();
     let dataset = load_training_dataset(
         dataset_path,
-        options.maximum_record_count,
+        options.maximum_record_count
     )?;
     let mut records = Vec::with_capacity(dataset.records.len());
     let mut has_training_records = [false; STOCKFISH_BUCKET_COUNT];
@@ -383,13 +383,13 @@ pub fn fine_tune_stockfish(
     for record in dataset.records {
         let features = source.build_features(
             &record.board,
-            record.side,
+            record.side
         );
         has_training_records[features.bucket_index] |= !record.is_validation;
         records.push(CachedRecord {
             features,
             value_target: record.value_target,
-            is_validation: record.is_validation,
+            is_validation: record.is_validation
         });
     }
 
@@ -400,7 +400,7 @@ pub fn fine_tune_stockfish(
     let mut gradients: [FloatingStack; STOCKFISH_BUCKET_COUNT] = std::array::from_fn(|index| create_zero_stack(&stacks[index]));
     let initial_validation_loss = compute_validation_loss(
         &source,
-        &records,
+        &records
     );
     let mut best_validation_loss = initial_validation_loss;
     let mut best_epoch = 0;
@@ -412,14 +412,14 @@ pub fn fine_tune_stockfish(
         "Loaded Stockfish 18 weights with {} hidden channels, {} training records, and {} validation records. The feature transformer is frozen.",
         source.get_hidden_width(),
         dataset.training_record_count,
-        dataset.validation_record_count,
+        dataset.validation_record_count
     ));
 
     for epoch in 0..options.epoch_count {
         for index in (1..indices.len()).rev() {
             indices.swap(
                 index,
-                random.generate_integer() as usize % (index + 1),
+                random.generate_integer() as usize % (index + 1)
             );
         }
 
@@ -439,7 +439,7 @@ pub fn fine_tune_stockfish(
                 training_loss += compute_loss_gradient(
                     &stacks[bucket],
                     record,
-                    Some(&mut gradients[bucket]),
+                    Some(&mut gradients[bucket])
                 );
             }
 
@@ -454,7 +454,7 @@ pub fn fine_tune_stockfish(
                         &mut second_moments[bucket],
                         batch.len(),
                         step_count,
-                        options,
+                        options
                     )?;
                 }
             }
@@ -462,11 +462,11 @@ pub fn fine_tune_stockfish(
 
         let candidate = quantize_stacks(
             &source,
-            &stacks,
+            &stacks
         );
         let validation_loss = compute_validation_loss(
             &candidate,
-            &records,
+            &records
         );
 
         if validation_loss < best_validation_loss {
@@ -479,14 +479,14 @@ pub fn fine_tune_stockfish(
         observer(&format!(
             "Completed fine-tuning epoch {}: training loss {:.6}, quantized validation loss {validation_loss:.6}.",
             epoch + 1,
-            training_loss / dataset.training_record_count as f64,
+            training_loss / dataset.training_record_count as f64
         ));
     }
 
     let mut changed_parameter_count = 0;
     let mut trainable_parameter_count = 0;
 
-    for (bucket, &has_training_records,) in has_training_records.iter().enumerate() {
+    for (bucket, &has_training_records) in has_training_records.iter().enumerate() {
         for layer_index in 0..3 {
             let original = &source.stacks[bucket].layers[layer_index];
             let selected = &best_network.stacks[bucket].layers[layer_index];
@@ -505,11 +505,11 @@ pub fn fine_tune_stockfish(
     for record in records.iter().filter(|record| record.is_validation).take(256) {
         let floating_score = calculate_forward_pass(
             &best_stacks[record.features.bucket_index],
-            &record.features,
+            &record.features
         ).centipawn_score;
         let quantized_score = best_network.evaluate_features(
             &record.features,
-            record.features.bucket_index,
+            record.features.bucket_index
         ).centipawn_score;
         maximum_quantization_error_centipawns = maximum_quantization_error_centipawns.max((floating_score - f64::from(quantized_score)).abs());
     }
@@ -528,7 +528,7 @@ pub fn fine_tune_stockfish(
         options.epoch_count,
         options.batch_size,
         options.learning_rate,
-        options.seed,
+        options.seed
     )?;
 
     return Ok(StockfishTrainingReport {
@@ -539,7 +539,7 @@ pub fn fine_tune_stockfish(
         best_validation_loss,
         changed_parameter_count,
         trainable_parameter_count,
-        maximum_quantization_error_centipawns,
+        maximum_quantization_error_centipawns
     });
 }
 
@@ -552,13 +552,13 @@ mod tests {
         import_dense_stack,
         update_stack,
         CachedRecord,
-        FloatingStack,
+        FloatingStack
     };
     use crate::evaluation::stockfish_network::{
         DenseLayer,
         DenseStack,
         STOCKFISH_BUCKET_COUNT,
-        StockfishFeatures,
+        StockfishFeatures
     };
     use crate::training::native::TrainingOptions;
 
@@ -568,19 +568,19 @@ mod tests {
                 DenseLayer {
                     biases: (0..16).map(|index| if index % 2 == 0 { -2000 } else { 3000 }).collect(),
                     weights: vec![3; 16 * 4],
-                    input_count: 4,
+                    input_count: 4
                 },
                 DenseLayer {
                     biases: vec![1000; 32],
                     weights: vec![2; 32 * 32],
-                    input_count: 32,
+                    input_count: 32
                 },
                 DenseLayer {
                     biases: vec![100],
                     weights: vec![5; 32],
-                    input_count: 32,
-                },
-            ],
+                    input_count: 32
+                }
+            ]
         };
 
         return import_dense_stack(&dense_stack);
@@ -589,20 +589,20 @@ mod tests {
     fn create_record() -> CachedRecord {
         return CachedRecord {
             features: StockfishFeatures {
-                inputs: vec![30, 50, 70, 90,],
+                inputs: vec![30, 50, 70, 90],
                 psqt_scores: [20; STOCKFISH_BUCKET_COUNT],
                 bucket_index: 0,
-                centipawn_scale: 0.26,
+                centipawn_scale: 0.26
             },
             value_target: 0.8,
-            is_validation: false,
+            is_validation: false
         };
     }
 
     fn calculate_precise_loss(stack: &FloatingStack) -> f64 {
         let logit = calculate_forward_pass(
             stack,
-            &create_record().features,
+            &create_record().features
         ).centipawn_score / 400.0;
 
         return logit.exp().ln_1p() - f64::from(create_record().value_target) * logit;
@@ -615,13 +615,13 @@ mod tests {
         compute_loss_gradient(
             &stack,
             &create_record(),
-            Some(&mut gradients),
+            Some(&mut gradients)
         );
         let epsilon = 0.00001;
 
         for layer in 0..3 {
-            for is_bias in [true, false,] {
-                let indices = if is_bias { vec![0, stack.layers[layer].biases.len() - 1,] } else { vec![0, stack.layers[layer].weights.len() - 1,] };
+            for is_bias in [true, false] {
+                let indices = if is_bias { vec![0, stack.layers[layer].biases.len() - 1] } else { vec![0, stack.layers[layer].weights.len() - 1] };
 
                 for index in indices {
                     let mut positive = stack.clone();
@@ -638,7 +638,7 @@ mod tests {
                     let numerical = (calculate_precise_loss(&positive) - calculate_precise_loss(&negative)) / (2.0 * epsilon);
                     assert!(
                         (expected - numerical).abs() < 0.000001,
-                        "The gradient differs in layer {layer}, parameter {index}: {expected} versus {numerical}.",
+                        "The gradient differs in layer {layer}, parameter {index}: {expected} versus {numerical}."
                     );
                 }
             }
@@ -654,7 +654,7 @@ mod tests {
         compute_loss_gradient(
             &stack,
             &create_record(),
-            Some(&mut gradients),
+            Some(&mut gradients)
         );
         let mut first_moments = create_zero_stack(&stack);
         let mut second_moments = create_zero_stack(&stack);
@@ -665,15 +665,15 @@ mod tests {
             &mut second_moments,
             1,
             1,
-            &TrainingOptions::default(),
+            &TrainingOptions::default()
         ).unwrap();
         assert_eq!(
             stack.layers[1].weights[30],
-            padding,
+            padding
         );
         assert_ne!(
             stack.layers[0].biases[15],
-            original_bias,
+            original_bias
         );
     }
 
@@ -691,7 +691,7 @@ mod tests {
             &mut second_moments,
             1,
             1,
-            &TrainingOptions::default(),
+            &TrainingOptions::default()
         ).is_err());
     }
 }

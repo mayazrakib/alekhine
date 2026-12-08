@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 description = "A research-grade chess engine."
-authors = ["Mayaz Rakib",]
+authors = ["Mayaz Rakib"]
 license = "MIT"
 readme = "README.md"
 include = [
@@ -22,7 +22,7 @@ include = [
     "/README.md",
     "/LICENSE",
     "/project.toml",
-    "/AGENTS.md",
+    "/AGENTS.md"
 ]
 
 [profile.release]

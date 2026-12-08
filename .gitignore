@@ -1,18 +1,196 @@
-# Environment And Build
-/build/
-/dist/
-/__pycache__/
-**/__pycache__/
-*.profraw
-*.profdata
+# Secrets And Credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+*.token
+*.secret
+
+# OS Metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Desktop.ini
+Thumbs.db
+ehthumbs.db
+$RECYCLE.BIN/
+.Trash-*
+.directory
+
+# Editor And IDE Metadata
+.idea/
+.vscode/
+**/.serena/project.local.yml
+*.code-workspace
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*.swn
+*~
+.project
+.settings/
+.classpath
+.history/
+.tags
+.tags_sorted_by_file
+
+# Temporary Files
+*.tmp
+*.temp
+*.cache
+
+# Logs
+*.log
+*.log.*
+
+# Runtime State
+*.pid
+*.sock
+*.socket
+
+# Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+
+# Dependencies
+node_modules/
+
+# Build Artefacts
+.out/
+build/
+dist/
+out/
+.ui_build_*/
+
+# Compiler And Interpreter Caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.class
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+
+# Test Artefacts
+.pytest_cache/
+.test_cache/
+junit.xml
+*.junit.xml
+
+# Coverage Artefacts
+.coverage
+.coverage.*
+coverage.xml
+coverage.json
+!/tools/fixtures/products/v1/coverage.json
+lcov.info
+htmlcov/
+.nyc_output/
+
+# Linting And Static Analysis
+.mypy_cache/
+.pyright/
+.eslintcache
+.stylelintcache
+.sonar/
+.sonarcloud/
+.sonarlint/
+
+# Python
+*.egg
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.tox/
+.nox/
+.hypothesis/
+.pyre/
+.pytype/
+.dmypy.json
+dmypy.json
+
+# JavaScript And TypeScript
+.nuxt/
+.svelte-kit/
+.vite/
+.parcel-cache/
+.turbo/
+.angular/
+storybook-static/
+*.tsbuildinfo
+
+# Rust
+target/
+Cargo.lock.local
+
+# Go
+*.test
+*.prof
+*.pprof
+go.work.sum
+.coverprofile
+
+# Native Compilers
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+.ninja_deps
+.ninja_log
 *.gcda
 *.gcno
+*.gcov
+
+# Package Manager Caches
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pip/
+pip-cache/
+.uv-cache/
+.cargo/
+.m2/
+.gradle/
+.nuget/
+
+# Databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.dump
+
+# AI
+.dmux/
+
+# Project Specific
+!.cargo/
+.cargo/*
+!.cargo/config.toml
+*.profraw
+*.profdata
 *.nnue
 *.network
 *.pgn
 *.epd
 !/tests/openings.epd
-.env
-.DS_Store
-/target/
-.venv/

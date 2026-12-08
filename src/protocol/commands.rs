@@ -3,12 +3,12 @@ use crate::chess::types::{
     Color,
     EngineError,
     EngineResult,
-    MAXIMUM_PLY_COUNT,
+    MAXIMUM_PLY_COUNT
 };
 use crate::engine::search::{
     calculate_time_budget,
     SearchLimits,
-    TimeBudget,
+    TimeBudget
 };
 
 const MAXIMUM_CLOCK_MILLISECONDS: i64 = 604800000;
@@ -16,7 +16,7 @@ const MAXIMUM_CLOCK_MILLISECONDS: i64 = 604800000;
 pub(super) fn parse_integer(
     text: &str,
     minimum: i64,
-    maximum: i64,
+    maximum: i64
 ) -> EngineResult<i64> {
     let integer = text.parse::<i64>().map_err(|_| EngineError::create_invalid_input("Failed to parse a command integer because it is outside its supported range."))?;
 
@@ -30,7 +30,7 @@ pub(super) fn parse_integer(
 pub(super) fn parse_search_limits(
     tokens: &[&str],
     position: &mut Position,
-    move_overhead_milliseconds: i64,
+    move_overhead_milliseconds: i64
 ) -> EngineResult<SearchLimits> {
     let mut limits = SearchLimits::default();
     let mut remaining_milliseconds = 0;
@@ -92,31 +92,31 @@ pub(super) fn parse_search_limits(
             "depth" => limits.depth_plies = parse_integer(
                 argument,
                 1,
-                MAXIMUM_PLY_COUNT as i64 - 2,
+                MAXIMUM_PLY_COUNT as i64 - 2
             )? as i32,
             "nodes" => limits.node_count = parse_integer(
                 argument,
                 1,
-                1000000000000,
+                1000000000000
             )? as u64,
             "movetime" => {
                 move_time_milliseconds = parse_integer(
                     argument,
                     1,
-                    MAXIMUM_CLOCK_MILLISECONDS,
+                    MAXIMUM_CLOCK_MILLISECONDS
                 )?;
                 has_move_time = true;
             }
             "movestogo" => moves_to_go = parse_integer(
                 argument,
                 1,
-                1000,
+                1000
             )? as i32,
             "wtime" | "btime" | "winc" | "binc" => {
                 let milliseconds = parse_integer(
                     argument,
                     0,
-                    MAXIMUM_CLOCK_MILLISECONDS,
+                    MAXIMUM_CLOCK_MILLISECONDS
                 )?;
                 let is_own_clock = ((side == Color::WHITE) && name.starts_with('w')) || ((side == Color::BLACK) && name.starts_with('b'));
 
@@ -130,9 +130,9 @@ pub(super) fn parse_search_limits(
             "mate" => limits.depth_plies = parse_integer(
                 argument,
                 1,
-                (MAXIMUM_PLY_COUNT as i64 - 2) / 2,
+                (MAXIMUM_PLY_COUNT as i64 - 2) / 2
             )? as i32 * 2,
-            _ => return Err(EngineError::create_invalid_input("Failed to start a search because an argument is unsupported.")),
+            _ => return Err(EngineError::create_invalid_input("Failed to start a search because an argument is unsupported."))
         }
     }
 
@@ -140,14 +140,14 @@ pub(super) fn parse_search_limits(
         let available_milliseconds = (move_time_milliseconds - move_overhead_milliseconds).max(1);
         limits.time = TimeBudget {
             optimum_milliseconds: available_milliseconds,
-            maximum_milliseconds: available_milliseconds,
+            maximum_milliseconds: available_milliseconds
         };
     } else if has_clock {
         limits.time = calculate_time_budget(
             remaining_milliseconds,
             increment_milliseconds,
             moves_to_go,
-            move_overhead_milliseconds,
+            move_overhead_milliseconds
         );
     }
 

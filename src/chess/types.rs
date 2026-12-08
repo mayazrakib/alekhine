@@ -16,13 +16,13 @@ pub const WHITE_QUEENSIDE: i32 = 2;
 pub const BLACK_KINGSIDE: i32 = 4;
 pub const BLACK_QUEENSIDE: i32 = 8;
 pub const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-pub const PIECE_SCORES: [i32; 7] = [0, 100, 320, 330, 500, 900, 0,];
+pub const PIECE_SCORES: [i32; 7] = [0, 100, 320, 330, 500, 900, 0];
 
 #[derive(Debug)]
 #[allow(non_camel_case_types)]
 pub enum EngineError {
     INVALID_INPUT(String),
-    IO(io::Error),
+    IO(io::Error)
 }
 
 impl EngineError {
@@ -34,14 +34,14 @@ impl EngineError {
 impl fmt::Display for EngineError {
     fn fmt(
         &self,
-        formatter: &mut fmt::Formatter<'_>,
+        formatter: &mut fmt::Formatter<'_>
     ) -> fmt::Result {
         match self {
             Self::INVALID_INPUT(message) => return formatter.write_str(message),
             Self::IO(cause) => return write!(
                 formatter,
-                "Failed to complete engine I/O: {cause}.",
-            ),
+                "Failed to complete engine I/O: {cause}."
+            )
         }
     }
 }
@@ -50,7 +50,7 @@ impl Error for EngineError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::IO(cause) => return Some(cause),
-            Self::INVALID_INPUT(_) => return None,
+            Self::INVALID_INPUT(_) => return None
         }
     }
 }
@@ -71,12 +71,12 @@ pub type EngineResult<T> = Result<
     Copy,
     Debug,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 #[allow(non_camel_case_types)]
 pub enum Color {
     WHITE,
-    BLACK,
+    BLACK
 }
 
 #[derive(
@@ -84,7 +84,7 @@ pub enum Color {
     Copy,
     Debug,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 #[allow(non_camel_case_types)]
 #[repr(u8)]
@@ -95,7 +95,7 @@ pub enum PieceType {
     BISHOP,
     ROOK,
     QUEEN,
-    KING,
+    KING
 }
 
 #[derive(
@@ -103,7 +103,7 @@ pub enum PieceType {
     Copy,
     Debug,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 pub struct MoveFlag(pub u32);
 
@@ -135,7 +135,7 @@ pub fn get_piece_type(piece: i32) -> PieceType {
         4 => return PieceType::ROOK,
         5 => return PieceType::QUEEN,
         6 => return PieceType::KING,
-        _ => return PieceType::NONE,
+        _ => return PieceType::NONE
     }
 }
 
@@ -169,10 +169,10 @@ pub fn get_square_bit(square: i32) -> Bitboard {
     Debug,
     Default,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 pub struct Move {
-    pub encoding: u32,
+    pub encoding: u32
 }
 
 impl Move {
@@ -180,10 +180,10 @@ impl Move {
         origin: i32,
         destination: i32,
         promotion: PieceType,
-        flag: MoveFlag,
+        flag: MoveFlag
     ) -> Self {
         return Self {
-            encoding: (origin | (destination << 6) | ((promotion as i32) << 12)) as u32 | flag.0,
+            encoding: (origin | (destination << 6) | ((promotion as i32) << 12)) as u32 | flag.0
         };
     }
 
@@ -201,7 +201,7 @@ impl Move {
 
     pub fn has_flag(
         self,
-        flag: MoveFlag,
+        flag: MoveFlag
     ) -> bool {
         return (self.encoding & flag.0) != 0;
     }
@@ -229,14 +229,14 @@ impl Move {
 #[derive(Clone)]
 pub struct MoveList {
     pub moves: [Move; MAXIMUM_MOVE_COUNT],
-    pub count: usize,
+    pub count: usize
 }
 
 impl Default for MoveList {
     fn default() -> Self {
         return Self {
             moves: [Move::default(); MAXIMUM_MOVE_COUNT],
-            count: 0,
+            count: 0
         };
     }
 }
@@ -244,7 +244,7 @@ impl Default for MoveList {
 impl MoveList {
     pub fn add_move(
         &mut self,
-        chess_move: Move,
+        chess_move: Move
     ) -> EngineResult<()> {
         if self.count >= MAXIMUM_MOVE_COUNT {
             return Err(EngineError::create_invalid_input("Failed to generate moves because the move capacity was exceeded."));
@@ -300,7 +300,7 @@ mod tests {
         MoveList,
         parse_square,
         PIECE_SCORES,
-        PieceType,
+        PieceType
     };
 
     #[test]
@@ -309,14 +309,14 @@ mod tests {
             let name = get_square_name(square).unwrap();
             assert_eq!(
                 parse_square(&name).unwrap(),
-                square,
+                square
             );
         }
     }
 
     #[test]
     fn test_square_parsing_rejects_invalid_coordinates() {
-        for name in ["", "a0", "i1", "A1", "a9", "a11", "é1", " a1",] {
+        for name in ["", "a0", "i1", "A1", "a9", "a11", "é1", " a1"] {
             assert!(parse_square(name).is_err());
         }
 
@@ -326,52 +326,52 @@ mod tests {
 
     #[test]
     fn test_move_encoding_preserves_coordinates_promotions_and_flags() {
-        for promotion in [PieceType::NONE, PieceType::KNIGHT, PieceType::BISHOP, PieceType::ROOK, PieceType::QUEEN,] {
-            for flag in [MoveFlag::QUIET, MoveFlag::CAPTURE, MoveFlag::EN_PASSANT, MoveFlag::CASTLE, MoveFlag::DOUBLE_PUSH,] {
+        for promotion in [PieceType::NONE, PieceType::KNIGHT, PieceType::BISHOP, PieceType::ROOK, PieceType::QUEEN] {
+            for flag in [MoveFlag::QUIET, MoveFlag::CAPTURE, MoveFlag::EN_PASSANT, MoveFlag::CASTLE, MoveFlag::DOUBLE_PUSH] {
                 let chess_move = Move::create_move(
                     48,
                     56,
                     promotion,
-                    flag,
+                    flag
                 );
                 assert_eq!(
                     chess_move.get_origin(),
-                    48,
+                    48
                 );
                 assert_eq!(
                     chess_move.get_destination(),
-                    56,
+                    56
                 );
                 assert_eq!(
                     chess_move.get_promotion(),
-                    promotion,
+                    promotion
                 );
                 assert_eq!(
                     chess_move.has_flag(flag),
-                    flag != MoveFlag::QUIET,
+                    flag != MoveFlag::QUIET
                 );
                 assert_eq!(
                     chess_move.is_tactical(),
-                    (flag == MoveFlag::CAPTURE) || (promotion != PieceType::NONE),
+                    (flag == MoveFlag::CAPTURE) || (promotion != PieceType::NONE)
                 );
             }
         }
 
-        for (promotion, suffix) in [(PieceType::KNIGHT, 'n',), (PieceType::BISHOP, 'b',), (PieceType::ROOK, 'r',), (PieceType::QUEEN, 'q',),] {
+        for (promotion, suffix) in [(PieceType::KNIGHT, 'n'), (PieceType::BISHOP, 'b'), (PieceType::ROOK, 'r'), (PieceType::QUEEN, 'q')] {
             assert_eq!(
                 Move::create_move(
                     48,
                     56,
                     promotion,
-                    MoveFlag::QUIET,
+                    MoveFlag::QUIET
                 ).get_uci(),
-                format!("a7a8{suffix}"),
+                format!("a7a8{suffix}")
             );
         }
 
         assert_eq!(
             Move::default().get_uci(),
-            "0000",
+            "0000"
         );
     }
 
@@ -380,34 +380,34 @@ mod tests {
         for piece in 1..=6 {
             assert_eq!(
                 get_piece_type(piece),
-                get_piece_type(-piece),
+                get_piece_type(-piece)
             );
             assert_eq!(
                 get_piece_index(-piece),
-                get_piece_index(piece) + 6,
+                get_piece_index(piece) + 6
             );
             assert_eq!(
                 get_piece_score(piece),
-                PIECE_SCORES[piece as usize],
+                PIECE_SCORES[piece as usize]
             );
             assert_eq!(
                 get_piece_color(piece),
-                Color::WHITE,
+                Color::WHITE
             );
             assert_eq!(
                 get_piece_color(-piece),
-                Color::BLACK,
+                Color::BLACK
             );
         }
 
-        for color in [Color::WHITE, Color::BLACK,] {
+        for color in [Color::WHITE, Color::BLACK] {
             assert_eq!(
                 get_opponent(get_opponent(color)),
-                color,
+                color
             );
             assert_ne!(
                 get_color_index(color),
-                get_color_index(get_opponent(color)),
+                get_color_index(get_opponent(color))
             );
         }
     }
@@ -419,7 +419,7 @@ mod tests {
             12,
             28,
             PieceType::NONE,
-            MoveFlag::DOUBLE_PUSH,
+            MoveFlag::DOUBLE_PUSH
         );
 
         for _ in 0..MAXIMUM_MOVE_COUNT {
@@ -429,7 +429,7 @@ mod tests {
         assert!(moves.add_move(Move::default()).is_err());
         assert_eq!(
             moves.count,
-            MAXIMUM_MOVE_COUNT,
+            MAXIMUM_MOVE_COUNT
         );
         assert!(moves.moves.iter().all(|&stored_move| stored_move == chess_move));
     }
@@ -438,7 +438,7 @@ mod tests {
     fn test_engine_errors_preserve_io_causes() {
         let cause = io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Denied test file access.",
+            "Denied test file access."
         );
         let engine_error = EngineError::from(cause);
         assert!(engine_error.source().is_some());

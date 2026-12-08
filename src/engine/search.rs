@@ -2,23 +2,23 @@ use std::cmp::Reverse;
 use std::sync::atomic::{
     AtomicBool,
     AtomicI64,
-    Ordering,
+    Ordering
 };
 use std::sync::OnceLock;
 use std::time::Instant;
 
 use crate::evaluation::network::{
     Accumulator,
-    Network,
+    Network
 };
 use crate::chess::position::Position;
 use crate::chess::tactical::{
     calculate_attack_priority,
-    calculate_exchange_score,
+    calculate_exchange_score
 };
 use crate::engine::transposition_table::{
     BoundType,
-    TranspositionTable,
+    TranspositionTable
 };
 use crate::chess::types::{
     BOARD_SQUARE_COUNT,
@@ -36,7 +36,7 @@ use crate::chess::types::{
     Move,
     MoveFlag,
     MoveList,
-    PIECE_SCORES,
+    PIECE_SCORES
 };
 
 const MAXIMUM_PUCT_NODE_COUNT: usize = 8192;
@@ -57,11 +57,11 @@ static CLOCK_EPOCH: OnceLock<Instant> = OnceLock::new();
 #[derive(
     Clone,
     Copy,
-    Default,
+    Default
 )]
 pub struct TimeBudget {
     pub optimum_milliseconds: i64,
-    pub maximum_milliseconds: i64,
+    pub maximum_milliseconds: i64
 }
 
 #[derive(Clone)]
@@ -71,7 +71,7 @@ pub struct SearchLimits {
     pub time: TimeBudget,
     pub is_infinite: bool,
     pub is_pondering: bool,
-    pub root_moves: Vec<Move>,
+    pub root_moves: Vec<Move>
 }
 
 impl Default for SearchLimits {
@@ -82,14 +82,14 @@ impl Default for SearchLimits {
             time: TimeBudget::default(),
             is_infinite: false,
             is_pondering: false,
-            root_moves: Vec::new(),
+            root_moves: Vec::new()
         };
     }
 }
 
 #[derive(
     Clone,
-    Copy,
+    Copy
 )]
 pub struct SearchOptions {
     pub variation_count: usize,
@@ -97,7 +97,7 @@ pub struct SearchOptions {
     pub policy_verification_depth_plies: i32,
     pub aggression_margin_centipawns: i32,
     pub is_selective_search_enabled: bool,
-    pub policy_uncertainty_percent: i32,
+    pub policy_uncertainty_percent: i32
 }
 
 impl Default for SearchOptions {
@@ -108,7 +108,7 @@ impl Default for SearchOptions {
             policy_verification_depth_plies: 1,
             aggression_margin_centipawns: 15,
             is_selective_search_enabled: true,
-            policy_uncertainty_percent: 25,
+            policy_uncertainty_percent: 25
         };
     }
 }
@@ -118,12 +118,12 @@ pub struct SearchControl {
     pub should_stop: AtomicBool,
     pub is_pondering: AtomicBool,
     pub hard_deadline_milliseconds: AtomicI64,
-    pub soft_deadline_milliseconds: AtomicI64,
+    pub soft_deadline_milliseconds: AtomicI64
 }
 
 #[derive(
     Clone,
-    Debug,
+    Debug
 )]
 pub struct SearchReport {
     pub depth_plies: i32,
@@ -133,20 +133,20 @@ pub struct SearchReport {
     pub hashfull_per_mille: i32,
     pub node_count: u64,
     pub elapsed_milliseconds: i64,
-    pub principal_variation: Vec<Move>,
+    pub principal_variation: Vec<Move>
 }
 
 #[derive(
     Clone,
     Debug,
-    Default,
+    Default
 )]
 pub struct SearchResult {
     pub best_move: Move,
     pub score: i32,
     pub completed_depth_plies: i32,
     pub node_count: u64,
-    pub principal_variation: Vec<Move>,
+    pub principal_variation: Vec<Move>
 }
 
 #[derive(Default)]
@@ -157,7 +157,7 @@ struct PolicyNode {
     value_sum: f64,
     is_expanded: bool,
     is_terminal: bool,
-    terminal_value: f64,
+    terminal_value: f64
 }
 
 struct PolicyEdge {
@@ -166,13 +166,13 @@ struct PolicyEdge {
     visit_count: u32,
     prior: f64,
     value_sum: f64,
-    value_squared_sum: f64,
+    value_squared_sum: f64
 }
 
 struct RootVariation {
     chess_move: Move,
     score: i32,
-    principal_variation: Vec<Move>,
+    principal_variation: Vec<Move>
 }
 
 pub fn get_monotonic_milliseconds() -> i64 {
@@ -183,7 +183,7 @@ pub fn calculate_time_budget(
     remaining_milliseconds: i64,
     increment_milliseconds: i64,
     moves_to_go: i32,
-    overhead_milliseconds: i64,
+    overhead_milliseconds: i64
 ) -> TimeBudget {
     let available_milliseconds = (remaining_milliseconds - overhead_milliseconds).max(1);
 
@@ -195,20 +195,20 @@ pub fn calculate_time_budget(
 
     let optimum_milliseconds = ((available_milliseconds / move_count) + ((increment_milliseconds * 3) / 4)).clamp(
         1,
-        available_milliseconds,
+        available_milliseconds
     );
     let maximum_milliseconds = available_milliseconds.min(optimum_milliseconds.max((optimum_milliseconds * 4).min(available_milliseconds / 3)));
 
     return TimeBudget {
         optimum_milliseconds,
-        maximum_milliseconds,
+        maximum_milliseconds
     };
 }
 
 impl SearchControl {
     pub fn activate_clock(
         &self,
-        budget: TimeBudget,
+        budget: TimeBudget
     ) {
         let now_milliseconds = get_monotonic_milliseconds();
         self.hard_deadline_milliseconds.store(
@@ -219,7 +219,7 @@ impl SearchControl {
                 0
             },
 
-            Ordering::SeqCst,
+            Ordering::SeqCst
         );
         self.soft_deadline_milliseconds.store(
 
@@ -229,33 +229,33 @@ impl SearchControl {
                 0
             },
 
-            Ordering::SeqCst,
+            Ordering::SeqCst
         );
         self.is_pondering.store(
             false,
-            Ordering::SeqCst,
+            Ordering::SeqCst
         );
     }
 
     pub fn start_search(
         &self,
-        limits: &SearchLimits,
+        limits: &SearchLimits
     ) {
         self.should_stop.store(
             false,
-            Ordering::SeqCst,
+            Ordering::SeqCst
         );
         self.hard_deadline_milliseconds.store(
             0,
-            Ordering::SeqCst,
+            Ordering::SeqCst
         );
         self.soft_deadline_milliseconds.store(
             0,
-            Ordering::SeqCst,
+            Ordering::SeqCst
         );
         self.is_pondering.store(
             limits.is_pondering,
-            Ordering::SeqCst,
+            Ordering::SeqCst
         );
 
         if !limits.is_pondering && !limits.is_infinite {
@@ -287,7 +287,7 @@ pub struct Search<'a> {
     excluded_moves: [Move; MAXIMUM_PLY_COUNT],
     is_null_verification: bool,
     policy_node_limit: u64,
-    policy_deadline_milliseconds: i64,
+    policy_deadline_milliseconds: i64
 }
 
 impl<'a> Search<'a> {
@@ -295,7 +295,7 @@ impl<'a> Search<'a> {
         evaluation_network: &'a Network,
         position_table: &'a mut TranspositionTable,
         search_control: &'a SearchControl,
-        search_options: SearchOptions,
+        search_options: SearchOptions
     ) -> EngineResult<Self> {
         if !(1..=16).contains(&search_options.variation_count) || (search_options.puct_simulation_count > 4096)
             || !(0..=3).contains(&search_options.policy_verification_depth_plies)
@@ -327,7 +327,7 @@ impl<'a> Search<'a> {
             excluded_moves: [Move::default(); MAXIMUM_PLY_COUNT],
             is_null_verification: false,
             policy_node_limit: 0,
-            policy_deadline_milliseconds: 0,
+            policy_deadline_milliseconds: 0
         });
     }
 
@@ -346,11 +346,11 @@ impl<'a> Search<'a> {
     fn get_static_score(
         &self,
         position: &Position,
-        accumulator: &Accumulator,
+        accumulator: &Accumulator
     ) -> i32 {
         let raw_score = self.network.evaluate_position(
             position,
-            accumulator,
+            accumulator
         );
         let side = get_color_index(position.get_side_to_move());
         let index = position.get_pawn_key() as usize % CORRECTION_ENTRY_COUNT;
@@ -363,17 +363,17 @@ impl<'a> Search<'a> {
 
         return (raw_score + correction).clamp(
             -20000,
-            20000,
+            20000
         );
     }
 
     fn update_history(
         history: &mut i16,
-        bonus: i32,
+        bonus: i32
     ) {
         let bounded_bonus = bonus.clamp(
             -2000,
-            2000,
+            2000
         );
         let previous = *history as i32;
         *history = (previous + bounded_bonus - previous * bounded_bonus.abs() / HISTORY_LIMIT) as i16;
@@ -382,7 +382,7 @@ impl<'a> Search<'a> {
     fn update_variation(
         &mut self,
         ply: usize,
-        chess_move: Move,
+        chess_move: Move
     ) {
         self.variations[ply][ply] = chess_move;
         self.variation_lengths[ply] = self.variation_lengths[ply + 1];
@@ -398,13 +398,13 @@ impl<'a> Search<'a> {
         accumulator: &Accumulator,
         moves: &mut MoveList,
         transposition_move: Move,
-        ply: usize,
+        ply: usize
     ) {
         let mut scores = [0; MAXIMUM_MOVE_COUNT];
         let policy_scores = self.network.evaluate_policies(
             position,
             accumulator,
-            moves,
+            moves
         );
 
         for (index, &chess_move) in moves.moves[..moves.count].iter().enumerate() {
@@ -424,7 +424,7 @@ impl<'a> Search<'a> {
                 let attacker_score = get_piece_score(position.get_piece(chess_move.get_origin()));
                 let exchange_score = calculate_exchange_score(
                     position,
-                    chess_move,
+                    chess_move
                 );
                 let capture_priority = if exchange_score >= 0 {
                     1000000
@@ -474,7 +474,7 @@ impl<'a> Search<'a> {
         accumulator: &Accumulator,
         mut alpha: i32,
         beta: i32,
-        ply: usize,
+        ply: usize
     ) -> EngineResult<i32> {
         self.variation_lengths[ply] = ply;
 
@@ -501,7 +501,7 @@ impl<'a> Search<'a> {
 
         let static_score = self.get_static_score(
             position,
-            accumulator,
+            accumulator
         );
 
         if ply >= (MAXIMUM_PLY_COUNT - 2) {
@@ -521,7 +521,7 @@ impl<'a> Search<'a> {
             accumulator,
             &mut moves,
             Move::default(),
-            ply,
+            ply
         );
 
         for &chess_move in &moves.moves[..moves.count] {
@@ -530,14 +530,14 @@ impl<'a> Search<'a> {
             let undo = position.make_move(chess_move)?;
             let next_accumulator = self.network.update_accumulator(
                 accumulator,
-                &undo,
+                &undo
             );
             let searched_score = self.search_quiescence(
                 position,
                 &next_accumulator,
                 -beta,
                 -alpha,
-                ply + 1,
+                ply + 1
             );
             position.unmake_move(&undo);
             let score = -searched_score?;
@@ -554,7 +554,7 @@ impl<'a> Search<'a> {
                 alpha = score;
                 self.update_variation(
                     ply,
-                    chess_move,
+                    chess_move
                 );
             }
         }
@@ -569,7 +569,7 @@ impl<'a> Search<'a> {
         depth_plies: i32,
         mut alpha: i32,
         mut beta: i32,
-        ply: usize,
+        ply: usize
     ) -> EngineResult<i32> {
         if depth_plies <= 0 {
             return self.search_quiescence(
@@ -577,7 +577,7 @@ impl<'a> Search<'a> {
                 accumulator,
                 alpha,
                 beta,
-                ply,
+                ply
             );
         }
 
@@ -607,7 +607,7 @@ impl<'a> Search<'a> {
         if ply >= (MAXIMUM_PLY_COUNT - 2) {
             return Ok(self.network.evaluate_position(
                 position,
-                accumulator,
+                accumulator
             ));
         }
 
@@ -623,7 +623,7 @@ impl<'a> Search<'a> {
         let cached = self.transposition_table.probe_position(search_key);
         let transposition_move = cached.map_or(
             Move::default(),
-            |entry| entry.best_move,
+            |entry| entry.best_move
         );
         let is_principal_node = (beta - alpha) > 1;
         let has_excluded_move = self.excluded_moves[ply].encoding != 0;
@@ -632,7 +632,7 @@ impl<'a> Search<'a> {
             if (entry.depth_plies as i32 >= depth_plies) && !is_principal_node && !has_excluded_move {
                 let score = TranspositionTable::decode_score(
                     entry.score as i32,
-                    ply,
+                    ply
                 );
 
                 if (entry.bound == BoundType::EXACT) || ((entry.bound == BoundType::LOWER) && (score >= beta)) || ((entry.bound == BoundType::UPPER) && (score <= alpha)) {
@@ -643,7 +643,7 @@ impl<'a> Search<'a> {
 
         let static_score = self.get_static_score(
             position,
-            accumulator,
+            accumulator
         );
 
         if self.options.is_selective_search_enabled && !is_principal_node && !is_in_check && !has_excluded_move
@@ -667,7 +667,7 @@ impl<'a> Search<'a> {
                 depth_plies - 3,
                 -beta,
                 -beta + 1,
-                ply + 1,
+                ply + 1
             );
             position.unmake_move(&undo);
             let null_score = -null_score?;
@@ -680,7 +680,7 @@ impl<'a> Search<'a> {
                     depth_plies - 3,
                     beta - 1,
                     beta,
-                    ply,
+                    ply
                 );
                 self.is_null_verification = false;
                 let verified_score = verification?;
@@ -698,7 +698,7 @@ impl<'a> Search<'a> {
             if let Some(entry) = cached {
                 let cached_score = TranspositionTable::decode_score(
                     entry.score as i32,
-                    ply,
+                    ply
                 );
 
                 if (entry.depth_plies as i32 >= depth_plies - 3) && (entry.bound == BoundType::LOWER)
@@ -711,7 +711,7 @@ impl<'a> Search<'a> {
                         depth_plies / 2,
                         singular_beta - 1,
                         singular_beta,
-                        ply,
+                        ply
                     );
                     self.excluded_moves[ply] = Move::default();
 
@@ -727,7 +727,7 @@ impl<'a> Search<'a> {
             accumulator,
             &mut moves,
             transposition_move,
-            ply,
+            ply
         );
         let mut best_move = Move::default();
         let mut best_score = -INFINITY_SCORE;
@@ -746,7 +746,7 @@ impl<'a> Search<'a> {
             let undo = position.make_move(chess_move)?;
             let next_accumulator = self.network.update_accumulator(
                 accumulator,
-                &undo,
+                &undo
             );
             let does_give_check = position.is_in_check(position.get_side_to_move());
             let should_reduce = self.options.is_selective_search_enabled && (depth_plies >= 3) && (index >= 4)
@@ -767,7 +767,7 @@ impl<'a> Search<'a> {
                         child_depth_plies,
                         -beta,
                         -alpha,
-                        ply + 1,
+                        ply + 1
                     )?);
                 }
 
@@ -777,7 +777,7 @@ impl<'a> Search<'a> {
                     child_depth_plies - i32::from(should_reduce),
                     -alpha - 1,
                     -alpha,
-                    ply + 1,
+                    ply + 1
                 )?;
 
                 if should_reduce && (score > alpha) && !self.was_interrupted {
@@ -787,7 +787,7 @@ impl<'a> Search<'a> {
                         child_depth_plies,
                         -alpha - 1,
                         -alpha,
-                        ply + 1,
+                        ply + 1
                     )?;
                 }
 
@@ -798,7 +798,7 @@ impl<'a> Search<'a> {
                         child_depth_plies,
                         -beta,
                         -alpha,
-                        ply + 1,
+                        ply + 1
                     )?;
                 }
 
@@ -820,7 +820,7 @@ impl<'a> Search<'a> {
                 alpha = score;
                 self.update_variation(
                     ply,
-                    chess_move,
+                    chess_move
                 );
             }
 
@@ -840,14 +840,14 @@ impl<'a> Search<'a> {
                             let context = piece_index * BOARD_SQUARE_COUNT + destination;
                             Self::update_history(
                                 &mut self.continuation_history[previous_context * CONTINUATION_CONTEXT_COUNT + context],
-                                bonus,
+                                bonus
                             );
                         }
                     }
                 } else {
                     Self::update_history(
                         &mut self.capture_history[piece_index][chess_move.get_destination() as usize][captured_type],
-                        depth_plies * depth_plies * 16,
+                        depth_plies * depth_plies * 16
                     );
                 }
 
@@ -874,7 +874,7 @@ impl<'a> Search<'a> {
                 best_score,
                 depth_plies,
                 bound,
-                ply,
+                ply
             );
 
             if self.options.is_selective_search_enabled && !is_in_check && !best_move.is_tactical()
@@ -883,11 +883,11 @@ impl<'a> Search<'a> {
                 let correction_index = position.get_pawn_key() as usize % CORRECTION_ENTRY_COUNT;
                 let correction = (best_score - static_score).clamp(
                     -200,
-                    200,
+                    200
                 );
                 Self::update_history(
                     &mut self.correction_history[side][correction_index],
-                    correction * depth_plies.min(8),
+                    correction * depth_plies.min(8)
                 );
             }
         }
@@ -898,7 +898,7 @@ impl<'a> Search<'a> {
     fn explore_policy_tree(
         &mut self,
         root: &Position,
-        root_moves: &MoveList,
+        root_moves: &MoveList
     ) -> EngineResult<[f64; MAXIMUM_MOVE_COUNT]> {
         let mut root_scores = [0.0; MAXIMUM_MOVE_COUNT];
 
@@ -994,7 +994,7 @@ impl<'a> Search<'a> {
                 let undo = position.make_move(edge.chess_move)?;
                 accumulator = self.network.update_accumulator(
                     &accumulator,
-                    &undo,
+                    &undo
                 );
                 node_index = edge.child_index.expect("Failed to resolve a policy tree child.");
             }
@@ -1002,7 +1002,7 @@ impl<'a> Search<'a> {
             let leaf = &mut nodes[node_index];
             let mut position_value = self.network.evaluate_expected_outcome(
                 &position,
-                &accumulator,
+                &accumulator
             );
 
             if !leaf.is_expanded {
@@ -1026,7 +1026,7 @@ impl<'a> Search<'a> {
                     let mut logits = self.network.evaluate_policies(
                         &position,
                         &accumulator,
-                        &legal_moves,
+                        &legal_moves
                     );
                     let mut maximum_logit = f64::NEG_INFINITY;
 
@@ -1052,7 +1052,7 @@ impl<'a> Search<'a> {
                             visit_count: 0,
                             prior: logits[index] / policy_sum,
                             value_sum: 0.0,
-                            value_squared_sum: 0.0,
+                            value_squared_sum: 0.0
                         });
                     }
                 }
@@ -1067,7 +1067,7 @@ impl<'a> Search<'a> {
                     self.options.policy_verification_depth_plies,
                     -INFINITY_SCORE,
                     INFINITY_SCORE,
-                    path_count,
+                    path_count
                 )?;
 
                 if !self.was_interrupted {
@@ -1109,7 +1109,7 @@ impl<'a> Search<'a> {
         &mut self,
         mut position: Position,
         requested_limits: &SearchLimits,
-        observer: &mut dyn FnMut(&SearchReport),
+        observer: &mut dyn FnMut(&SearchReport)
     ) -> EngineResult<SearchResult> {
         if (requested_limits.depth_plies < 1) || (requested_limits.depth_plies >= (MAXIMUM_PLY_COUNT as i32 - 1)) {
             return Err(EngineError::create_invalid_input("Failed to search because the depth is invalid."));
@@ -1165,7 +1165,7 @@ impl<'a> Search<'a> {
 
         let root_policy_scores = self.explore_policy_tree(
             &position,
-            &root_moves,
+            &root_moves
         )?;
         self.previous_contexts.fill(None);
         self.extension_counts.fill(0);
@@ -1177,7 +1177,7 @@ impl<'a> Search<'a> {
         let mut root_variations: Vec<RootVariation> = root_indices.iter().map(|&index| RootVariation {
             chess_move: root_moves.moves[index],
             score: -INFINITY_SCORE,
-            principal_variation: Vec::new(),
+            principal_variation: Vec::new()
         }).collect();
         let accumulator = self.network.build_accumulator(&position);
         let mut previous_best_change_count = 0;
@@ -1214,7 +1214,7 @@ impl<'a> Search<'a> {
                 self.extension_counts[1] = 0;
                 let next_accumulator = self.network.update_accumulator(
                     &accumulator,
-                    &undo,
+                    &undo
                 );
                 let searched_score = (|| -> EngineResult<i32> {
                     if (self.options.variation_count == 1) && !completed_variations.is_empty() {
@@ -1229,7 +1229,7 @@ impl<'a> Search<'a> {
                                 depth_plies - 1,
                                 -threshold - 1,
                                 -threshold,
-                                1,
+                                1
                             )?;
 
                             if self.was_interrupted || (bounded_score <= threshold) {
@@ -1245,7 +1245,7 @@ impl<'a> Search<'a> {
                             depth_plies - 1,
                             -beta,
                             -alpha,
-                            1,
+                            1
                         )?;
 
                         if self.was_interrupted || ((score > alpha) && (score < beta)) {
@@ -1264,12 +1264,12 @@ impl<'a> Search<'a> {
                     break;
                 }
 
-                let mut principal_variation = vec![candidate.chess_move,];
+                let mut principal_variation = vec![candidate.chess_move];
                 principal_variation.extend_from_slice(&self.variations[1][1..self.variation_lengths[1]]);
                 completed_variations.push(RootVariation {
                     chess_move: candidate.chess_move,
                     score,
-                    principal_variation,
+                    principal_variation
                 });
             }
 
@@ -1291,7 +1291,7 @@ impl<'a> Search<'a> {
 
                     let priority = calculate_attack_priority(
                         &position,
-                        candidate.chess_move,
+                        candidate.chess_move
                     );
 
                     if priority > preferred_priority {
@@ -1303,7 +1303,7 @@ impl<'a> Search<'a> {
                 let preferred = completed_variations.remove(preferred_index);
                 completed_variations.insert(
                     0,
-                    preferred,
+                    preferred
                 );
             }
 
@@ -1325,7 +1325,7 @@ impl<'a> Search<'a> {
                     hashfull_per_mille: self.transposition_table.get_hashfull_per_mille(),
                     node_count: self.node_count,
                     elapsed_milliseconds,
-                    principal_variation: variation.principal_variation.clone(),
+                    principal_variation: variation.principal_variation.clone()
                 });
             }
 
@@ -1355,19 +1355,19 @@ mod tests {
         calculate_time_budget,
         SearchControl,
         SearchLimits,
-        TimeBudget,
+        TimeBudget
     };
 
     #[test]
     fn test_time_budgets_remain_ordered_and_preserve_available_clock() {
-        for remaining_milliseconds in [0, 1, 20, 100, 1000, 86400000,] {
-            for increment_milliseconds in [0, 50, 1000, 60000,] {
-                for moves_to_go in [0, 1, 30, 1000,] {
+        for remaining_milliseconds in [0, 1, 20, 100, 1000, 86400000] {
+            for increment_milliseconds in [0, 50, 1000, 60000] {
+                for moves_to_go in [0, 1, 30, 1000] {
                     let budget = calculate_time_budget(
                         remaining_milliseconds,
                         increment_milliseconds,
                         moves_to_go,
-                        20,
+                        20
                     );
                     assert!(budget.optimum_milliseconds >= 1);
                     assert!(budget.maximum_milliseconds >= budget.optimum_milliseconds);
@@ -1381,28 +1381,28 @@ mod tests {
     fn test_search_control_resets_stop_and_defers_ponder_and_infinite_clocks() {
         let control = SearchControl::default();
 
-        for (is_pondering, is_infinite) in [(true, false,), (false, true,),] {
+        for (is_pondering, is_infinite) in [(true, false), (false, true)] {
             control.should_stop.store(
                 true,
-                Ordering::SeqCst,
+                Ordering::SeqCst
             );
             control.start_search(&SearchLimits {
                 is_pondering,
                 is_infinite,
                 time: TimeBudget {
                     optimum_milliseconds: 100,
-                    maximum_milliseconds: 200,
+                    maximum_milliseconds: 200
                 },
                 ..SearchLimits::default()
             });
             assert!(!control.should_stop.load(Ordering::SeqCst));
             assert_eq!(
                 control.is_pondering.load(Ordering::SeqCst),
-                is_pondering,
+                is_pondering
             );
             assert_eq!(
                 control.hard_deadline_milliseconds.load(Ordering::SeqCst),
-                0,
+                0
             );
         }
     }
@@ -1416,13 +1416,13 @@ mod tests {
         });
         control.activate_clock(TimeBudget {
             optimum_milliseconds: 100,
-            maximum_milliseconds: 200,
+            maximum_milliseconds: 200
         });
         assert!(!control.is_pondering.load(Ordering::SeqCst));
         assert!(control.soft_deadline_milliseconds.load(Ordering::SeqCst) > 0);
         assert_eq!(
             control.hard_deadline_milliseconds.load(Ordering::SeqCst) - control.soft_deadline_milliseconds.load(Ordering::SeqCst),
-            100,
+            100
         );
     }
 }

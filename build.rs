@@ -9,7 +9,7 @@ fn main() {
     let revision = env::var("ALEKHINE_REVISION").unwrap_or_else(|_| "uncommitted".to_owned());
     println!(
         "cargo:rustc-env=ALEKHINE_COMPILER={}",
-        compiler_identity.trim(),
+        compiler_identity.trim()
     );
     println!("cargo:rustc-env=ALEKHINE_REVISION={revision}");
     println!("cargo:rerun-if-env-changed=ALEKHINE_REVISION");

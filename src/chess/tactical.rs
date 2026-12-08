@@ -5,7 +5,7 @@ use crate::chess::types::{
     get_piece_score,
     Move,
     MoveFlag,
-    PIECE_SCORES,
+    PIECE_SCORES
 };
 
 const EXCHANGE_KING_SCORE: i32 = 20000;
@@ -13,7 +13,7 @@ const EXCHANGE_KING_SCORE: i32 = 20000;
 pub(crate) fn can_attack_square(
     board: &[i32; BOARD_SQUARE_COUNT],
     origin: usize,
-    destination: usize,
+    destination: usize
 ) -> bool {
     let piece = board[origin];
     let file_distance = (destination % 8) as i32 - (origin % 8) as i32;
@@ -40,7 +40,7 @@ pub(crate) fn can_attack_square(
                 return false;
             }
         }
-        _ => return false,
+        _ => return false
     }
 
     if origin == destination {
@@ -66,7 +66,7 @@ pub(crate) fn can_attack_square(
 
 fn has_attacked_king(
     board: &[i32; BOARD_SQUARE_COUNT],
-    sign: i32,
+    sign: i32
 ) -> bool {
     let Some(king_square) = board.iter().position(|&piece| piece == sign * 6) else {
         return true;
@@ -76,14 +76,14 @@ fn has_attacked_king(
         return (piece.signum() == -sign) && can_attack_square(
             board,
             square,
-            king_square,
+            king_square
         );
     });
 }
 
 pub fn calculate_exchange_score(
     position: &Position,
-    chess_move: Move,
+    chess_move: Move
 ) -> i32 {
     if chess_move.has_flag(MoveFlag::CASTLE) {
         return 0;
@@ -128,7 +128,7 @@ pub fn calculate_exchange_score(
             if (square == destination) || (piece.signum() != sign) || !can_attack_square(
                 &board,
                 square,
-                destination,
+                destination
             ) {
                 continue;
             }
@@ -149,7 +149,7 @@ pub fn calculate_exchange_score(
 
             if !has_attacked_king(
                 &next_board,
-                sign,
+                sign
             ) {
                 attacker = Some(square);
                 attacker_score = piece_score;
@@ -182,7 +182,7 @@ pub fn calculate_exchange_score(
 
 pub fn calculate_attack_priority(
     position: &Position,
-    chess_move: Move,
+    chess_move: Move
 ) -> i32 {
     let mut child = position.clone();
     let Ok(undo) = child.make_move(chess_move) else {
@@ -204,7 +204,7 @@ pub fn calculate_attack_priority(
 
         if (file_distance.max(rank_distance) <= 1) && child.is_square_attacked(
             square,
-            attacker,
+            attacker
         ) {
             priority += 40;
         }
@@ -225,16 +225,16 @@ mod tests {
     use crate::chess::types::{
         BOARD_SQUARE_COUNT,
         Color,
-        START_FEN,
+        START_FEN
     };
     use super::{
         calculate_attack_priority,
-        can_attack_square,
+        can_attack_square
     };
 
     #[test]
     fn test_geometric_attacks_match_position_attack_maps() {
-        for fen in [START_FEN, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",] {
+        for fen in [START_FEN, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"] {
             let position = Position::parse_fen(fen).unwrap();
             let mut board = [0; BOARD_SQUARE_COUNT];
 
@@ -242,21 +242,21 @@ mod tests {
                 *piece = position.get_piece(square as i32);
             }
 
-            for (color, sign) in [(Color::WHITE, 1,), (Color::BLACK, -1,),] {
+            for (color, sign) in [(Color::WHITE, 1), (Color::BLACK, -1)] {
                 for target in 0..BOARD_SQUARE_COUNT {
                     let has_attack = board.iter().enumerate().any(|(origin, &piece)| {
                         return (piece.signum() == sign) && can_attack_square(
                             &board,
                             origin,
-                            target,
+                            target
                         );
                     });
                     assert_eq!(
                         has_attack,
                         position.is_square_attacked(
                             target as i32,
-                            color,
-                        ),
+                            color
+                        )
                     );
                 }
             }
@@ -272,32 +272,32 @@ mod tests {
         assert!(can_attack_square(
             &board,
             0,
-            16,
+            16
         ));
         assert!(!can_attack_square(
             &board,
             0,
-            24,
+            24
         ));
         assert!(can_attack_square(
             &board,
             16,
-            25,
+            25
         ));
         assert!(!can_attack_square(
             &board,
             16,
-            9,
+            9
         ));
         assert!(can_attack_square(
             &board,
             27,
-            18,
+            18
         ));
         assert!(!can_attack_square(
             &board,
             27,
-            34,
+            34
         ));
     }
 
@@ -310,18 +310,18 @@ mod tests {
         let quiet_move = position.find_legal_move("g6d3").unwrap();
         assert!(calculate_attack_priority(
             &position,
-            checking_move,
+            checking_move
         ) > calculate_attack_priority(
             &position,
-            quiet_move,
+            quiet_move
         ));
         assert_eq!(
             position.get_fen(),
-            original_fen,
+            original_fen
         );
         assert_eq!(
             position.get_key(),
-            original_key,
+            original_key
         );
     }
 }

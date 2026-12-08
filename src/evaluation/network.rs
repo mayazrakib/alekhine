@@ -2,14 +2,14 @@ use std::fs::File;
 use std::io::{
     BufWriter,
     Read,
-    Write,
+    Write
 };
 use std::path::Path;
 use std::sync::Arc;
 
 use crate::chess::fingerprint::{
     FINGERPRINT_OFFSET,
-    update_byte_fingerprint,
+    update_byte_fingerprint
 };
 use crate::evaluation::neural::{
     get_policy_head_indices,
@@ -17,15 +17,15 @@ use crate::evaluation::neural::{
     NEURAL_MAGIC,
     NEURAL_SCORE_SCALE,
     NeuralAccumulator,
-    NeuralNetwork,
+    NeuralNetwork
 };
 use crate::chess::position::{
     Position,
-    UndoState,
+    UndoState
 };
 use crate::evaluation::stockfish_network::{
     STOCKFISH_VERSION,
-    StockfishNetwork,
+    StockfishNetwork
 };
 use crate::chess::types::{
     BOARD_SQUARE_COUNT,
@@ -40,7 +40,7 @@ use crate::chess::types::{
     MoveFlag,
     MoveList,
     PIECE_SCORES,
-    PieceType,
+    PieceType
 };
 
 pub const NETWORK_FEATURE_COUNT: usize = 768;
@@ -56,11 +56,11 @@ const MAXIMUM_NETWORK_BYTES: u64 = 2 * 1024 * 1024;
     Copy,
     Debug,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 pub struct Accumulator {
     pub bootstrap: [i32; NETWORK_HIDDEN_COUNT],
-    pub neural: NeuralAccumulator,
+    pub neural: NeuralAccumulator
 }
 
 type HiddenWeights = [i16; NETWORK_HIDDEN_COUNT];
@@ -70,12 +70,12 @@ type PolicyWeights = [HiddenWeights; BOARD_SQUARE_COUNT];
 #[derive(
     Clone,
     Copy,
-    Debug,
+    Debug
 )]
 pub struct OutcomeProbabilities {
     pub win: f64,
     pub draw: f64,
-    pub loss: f64,
+    pub loss: f64
 }
 
 #[derive(Clone)]
@@ -90,12 +90,12 @@ pub struct Network {
     value_bias: i32,
     has_trained_weights: bool,
     neural_network: Option<NeuralNetwork>,
-    stockfish_network: Option<Arc<StockfishNetwork>>,
+    stockfish_network: Option<Arc<StockfishNetwork>>
 }
 
 fn get_bootstrap_feature_score(
     piece: i32,
-    square: i32,
+    square: i32
 ) -> i32 {
     let piece_type = get_piece_type(piece);
 
@@ -113,7 +113,7 @@ fn get_bootstrap_feature_score(
         PieceType::KNIGHT | PieceType::BISHOP => 35 + (center_score * 6),
         PieceType::ROOK => rank * 2,
         PieceType::KING => 40 - (rank * 5) - (center_score * 2),
-        _ => 0,
+        _ => 0
     };
 
     return get_piece_score(piece) + positional_score;
@@ -121,7 +121,7 @@ fn get_bootstrap_feature_score(
 
 fn read_weight(
     tokens: &mut std::str::SplitWhitespace<'_>,
-    limit: i32,
+    limit: i32
 ) -> EngineResult<i32> {
     let weight = tokens.next().and_then(|token| token.parse::<i32>().ok())
         .ok_or_else(|| EngineError::create_invalid_input("Failed to load the network because a weight is invalid."))?;
@@ -135,11 +135,11 @@ fn read_weight(
 
 fn update_fingerprint(
     fingerprint: &mut u64,
-    weight: i32,
+    weight: i32
 ) {
     update_byte_fingerprint(
         fingerprint,
-        &weight.to_le_bytes(),
+        &weight.to_le_bytes()
     );
 }
 
@@ -162,7 +162,7 @@ impl Network {
             value_bias: 0,
             has_trained_weights: false,
             neural_network: None,
-            stockfish_network: None,
+            stockfish_network: None
         };
 
         for piece_index in 0..12 {
@@ -177,7 +177,7 @@ impl Network {
             for square in 0..BOARD_SQUARE_COUNT {
                 network.feature_weights[(piece_index * 64) + square][hidden_index] = get_bootstrap_feature_score(
                     piece,
-                    square as i32,
+                    square as i32
                 ) as i16;
             }
         }
@@ -199,7 +199,7 @@ impl Network {
         accumulator: &mut [i32; NETWORK_HIDDEN_COUNT],
         piece: i32,
         square: i32,
-        direction: i32,
+        direction: i32
     ) {
         if piece == 0 {
             return;
@@ -214,11 +214,11 @@ impl Network {
 
     pub fn build_accumulator(
         &self,
-        position: &Position,
+        position: &Position
     ) -> Accumulator {
         let mut accumulator = Accumulator {
             bootstrap: self.hidden_biases,
-            neural: NeuralAccumulator::default(),
+            neural: NeuralAccumulator::default()
         };
 
         for square in 0..BOARD_SQUARE_COUNT as i32 {
@@ -226,7 +226,7 @@ impl Network {
                 &mut accumulator.bootstrap,
                 position.get_piece(square),
                 square,
-                1,
+                1
             );
         }
 
@@ -240,7 +240,7 @@ impl Network {
     pub fn update_accumulator(
         &self,
         previous: &Accumulator,
-        undo: &UndoState,
+        undo: &UndoState
     ) -> Accumulator {
         let mut accumulator = *previous;
 
@@ -249,20 +249,20 @@ impl Network {
                 &mut accumulator.bootstrap,
                 change.before,
                 change.square,
-                -1,
+                -1
             );
             self.apply_feature(
                 &mut accumulator.bootstrap,
                 change.after,
                 change.square,
-                1,
+                1
             );
         }
 
         if let Some(network) = &self.neural_network {
             accumulator.neural = network.update_accumulator(
                 &previous.neural,
-                undo,
+                undo
             );
         }
 
@@ -272,7 +272,7 @@ impl Network {
     pub fn evaluate_position(
         &self,
         position: &Position,
-        accumulator: &Accumulator,
+        accumulator: &Accumulator
     ) -> i32 {
         if let Some(network) = &self.stockfish_network {
             return network.evaluate_position(position);
@@ -283,10 +283,10 @@ impl Network {
                 return (network.evaluate_head(
                     &accumulator.neural,
                     position.get_side_to_move(),
-                    0,
+                    0
                 ) * NEURAL_SCORE_SCALE as f64).round().clamp(
                     -20000.0,
-                    20000.0,
+                    20000.0
                 ) as i32;
             }
         }
@@ -296,7 +296,7 @@ impl Network {
         for (index, &hidden_activation) in accumulator.bootstrap.iter().enumerate() {
             let activation = hidden_activation.clamp(
                 0,
-                NETWORK_ACTIVATION_LIMIT,
+                NETWORK_ACTIVATION_LIMIT
             );
             score += activation as i64 * self.value_weights[index] as i64;
         }
@@ -304,7 +304,7 @@ impl Network {
         score /= NETWORK_QUANTIZATION_SCALE as i64;
         score = score.clamp(
             -20000,
-            20000,
+            20000
         );
 
         let side_score = if position.get_side_to_move() == Color::WHITE {
@@ -320,17 +320,17 @@ impl Network {
         &self,
         position: &Position,
         accumulator: &Accumulator,
-        chess_move: Move,
+        chess_move: Move
     ) -> f64 {
         if let Some(network) = &self.neural_network {
             if network.has_trained_policy {
                 return network.evaluate_policy(
                     &accumulator.neural,
                     position.get_side_to_move(),
-                    chess_move,
+                    chess_move
                 ).clamp(
                     -30.0,
-                    30.0,
+                    30.0
                 );
             }
         }
@@ -342,7 +342,7 @@ impl Network {
         for (index, &hidden_activation) in accumulator.bootstrap.iter().enumerate() {
             let activation = hidden_activation.clamp(
                 0,
-                NETWORK_ACTIVATION_LIMIT,
+                NETWORK_ACTIVATION_LIMIT
             );
             let weight = self.origin_weights[origin][index] as i32 + self.destination_weights[destination][index] as i32;
             policy_score += (activation as i64 * weight as i64) / NETWORK_QUANTIZATION_SCALE as i64;
@@ -369,7 +369,7 @@ impl Network {
 
         return logit.clamp(
             -30.0,
-            30.0,
+            30.0
         );
     }
 
@@ -389,7 +389,7 @@ impl Network {
         &self,
         position: &Position,
         accumulator: &Accumulator,
-        moves: &MoveList,
+        moves: &MoveList
     ) -> [f64; MAXIMUM_MOVE_COUNT] {
         let mut scores = [0.0; MAXIMUM_MOVE_COUNT];
 
@@ -401,7 +401,7 @@ impl Network {
                     *logit = network.evaluate_head(
                         &accumulator.neural,
                         position.get_side_to_move(),
-                        head,
+                        head
                     );
                 }
 
@@ -409,7 +409,7 @@ impl Network {
                     let indices = get_policy_head_indices(
                         chess_move,
                         &accumulator.neural.board,
-                        position.get_side_to_move(),
+                        position.get_side_to_move()
                     );
                     scores[index] = heads[indices[0]] + heads[indices[1]];
 
@@ -419,7 +419,7 @@ impl Network {
 
                     scores[index] = scores[index].clamp(
                         -30.0,
-                        30.0,
+                        30.0
                     );
                 }
 
@@ -431,7 +431,7 @@ impl Network {
             scores[index] = self.evaluate_policy(
                 position,
                 accumulator,
-                chess_move,
+                chess_move
             );
         }
 
@@ -455,7 +455,7 @@ impl Network {
     pub fn evaluate_expected_outcome(
         &self,
         position: &Position,
-        accumulator: &Accumulator,
+        accumulator: &Accumulator
     ) -> f64 {
         if let Some(network) = &self.neural_network {
             if network.has_trained_outcome {
@@ -465,13 +465,13 @@ impl Network {
                     *logit = network.evaluate_head(
                         &accumulator.neural,
                         position.get_side_to_move(),
-                        index + 1,
+                        index + 1
                     );
                 }
 
                 let maximum = logits.iter().copied().fold(
                     f64::NEG_INFINITY,
-                    f64::max,
+                    f64::max
                 );
                 let probabilities = logits.map(|logit| (logit - maximum).exp());
                 let total: f64 = probabilities.iter().sum();
@@ -482,7 +482,7 @@ impl Network {
 
         return (self.evaluate_position(
             position,
-            accumulator,
+            accumulator
         ) as f64 / NEURAL_SCORE_SCALE as f64).tanh();
     }
 
@@ -498,51 +498,51 @@ impl Network {
         let mut fingerprint = FINGERPRINT_OFFSET;
         update_fingerprint(
             &mut fingerprint,
-            i32::from(self.has_trained_weights),
+            i32::from(self.has_trained_weights)
         );
 
         for &weight in self.feature_weights.iter().flatten() {
             update_fingerprint(
                 &mut fingerprint,
-                weight as i32,
+                weight as i32
             );
         }
 
         for &bias in &self.hidden_biases {
             update_fingerprint(
                 &mut fingerprint,
-                bias,
+                bias
             );
         }
 
         for &weight in &self.value_weights {
             update_fingerprint(
                 &mut fingerprint,
-                weight as i32,
+                weight as i32
             );
         }
 
-        for head in [&self.origin_weights, &self.destination_weights,] {
+        for head in [&self.origin_weights, &self.destination_weights] {
             for &weight in head.iter().flatten() {
                 update_fingerprint(
                     &mut fingerprint,
-                    weight as i32,
+                    weight as i32
                 );
             }
         }
 
-        for biases in [&self.origin_biases, &self.destination_biases,] {
+        for biases in [&self.origin_biases, &self.destination_biases] {
             for &bias in biases {
                 update_fingerprint(
                     &mut fingerprint,
-                    bias as i32,
+                    bias as i32
                 );
             }
         }
 
         update_fingerprint(
             &mut fingerprint,
-            self.value_bias,
+            self.value_bias
         );
 
         return fingerprint;
@@ -587,7 +587,7 @@ impl Network {
             && (hidden_count == Some(NETWORK_HIDDEN_COUNT))
             && matches!(
                 trained_flag,
-                Some(0 | 1),
+                Some(0 | 1)
             )
             && expected_fingerprint.is_some();
 
@@ -601,45 +601,45 @@ impl Network {
         for weight in network.feature_weights.iter_mut().flatten() {
             *weight = read_weight(
                 &mut tokens,
-                NETWORK_WEIGHT_LIMIT,
+                NETWORK_WEIGHT_LIMIT
             )? as i16;
         }
 
         for bias in &mut network.hidden_biases {
             *bias = read_weight(
                 &mut tokens,
-                NETWORK_BIAS_LIMIT,
+                NETWORK_BIAS_LIMIT
             )?;
         }
 
         for weight in &mut network.value_weights {
             *weight = read_weight(
                 &mut tokens,
-                NETWORK_WEIGHT_LIMIT,
+                NETWORK_WEIGHT_LIMIT
             )? as i16;
         }
 
-        for head in [&mut network.origin_weights, &mut network.destination_weights,] {
+        for head in [&mut network.origin_weights, &mut network.destination_weights] {
             for weight in head.iter_mut().flatten() {
                 *weight = read_weight(
                     &mut tokens,
-                    NETWORK_WEIGHT_LIMIT,
+                    NETWORK_WEIGHT_LIMIT
                 )? as i16;
             }
         }
 
-        for biases in [&mut network.origin_biases, &mut network.destination_biases,] {
+        for biases in [&mut network.origin_biases, &mut network.destination_biases] {
             for bias in biases {
                 *bias = read_weight(
                     &mut tokens,
-                    NETWORK_WEIGHT_LIMIT,
+                    NETWORK_WEIGHT_LIMIT
                 )? as i16;
             }
         }
 
         network.value_bias = read_weight(
             &mut tokens,
-            NETWORK_BIAS_LIMIT,
+            NETWORK_BIAS_LIMIT
         )?;
 
         if tokens.next().is_some() || (Some(network.get_fingerprint()) != expected_fingerprint) {
@@ -651,7 +651,7 @@ impl Network {
 
     pub fn save_network(
         &self,
-        path: &Path,
+        path: &Path
     ) -> EngineResult<()> {
         if let Some(network) = &self.stockfish_network {
             return network.save_network(path);
@@ -666,14 +666,14 @@ impl Network {
             output,
             "ALEKHINE_NETWORK 1 {NETWORK_FEATURE_COUNT} {NETWORK_HIDDEN_COUNT} {} {}",
             u8::from(self.has_trained_weights),
-            self.get_fingerprint(),
+            self.get_fingerprint()
         )?;
 
         for weights in &self.feature_weights {
             for weight in weights {
                 write!(
                     output,
-                    "{weight} ",
+                    "{weight} "
                 )?;
             }
 
@@ -683,23 +683,23 @@ impl Network {
         for bias in &self.hidden_biases {
             writeln!(
                 output,
-                "{bias}",
+                "{bias}"
             )?;
         }
 
         for weight in &self.value_weights {
             writeln!(
                 output,
-                "{weight}",
+                "{weight}"
             )?;
         }
 
-        for head in [&self.origin_weights, &self.destination_weights,] {
+        for head in [&self.origin_weights, &self.destination_weights] {
             for weights in head {
                 for weight in weights {
                     write!(
                         output,
-                        "{weight} ",
+                        "{weight} "
                     )?;
                 }
 
@@ -707,11 +707,11 @@ impl Network {
             }
         }
 
-        for biases in [&self.origin_biases, &self.destination_biases,] {
+        for biases in [&self.origin_biases, &self.destination_biases] {
             for bias in biases {
                 writeln!(
                     output,
-                    "{bias}",
+                    "{bias}"
                 )?;
             }
         }
@@ -719,7 +719,7 @@ impl Network {
         writeln!(
             output,
             "{}",
-            self.value_bias,
+            self.value_bias
         )?;
         output.flush()?;
 
@@ -737,7 +737,7 @@ pub fn compute_outcome_probabilities(centipawn_score: i32) -> OutcomeProbabiliti
     return OutcomeProbabilities {
         win: win / total,
         draw: draw / total,
-        loss: loss / total,
+        loss: loss / total
     };
 }
 
@@ -745,7 +745,7 @@ pub fn compute_outcome_probabilities(centipawn_score: i32) -> OutcomeProbabiliti
 mod tests {
     use crate::evaluation::neural::{
         NEURAL_QUANTIZATION_SCALE,
-        NeuralNetwork,
+        NeuralNetwork
     };
     use crate::chess::position::Position;
     use crate::chess::types::START_FEN;
@@ -764,21 +764,21 @@ mod tests {
         assert_eq!(
             model.evaluate_position(
                 &position,
-                &accumulator,
+                &accumulator
             ),
             bootstrap.evaluate_position(
                 &position,
-                &bootstrap.build_accumulator(&position),
-            ),
+                &bootstrap.build_accumulator(&position)
+            )
         );
         let chess_move = position.find_legal_move("e2e4").unwrap();
         assert_eq!(
             model.evaluate_policy(
                 &position,
                 &accumulator,
-                chess_move,
+                chess_move
             ),
-            2.0,
+            2.0
         );
     }
 
@@ -789,14 +789,14 @@ mod tests {
         neural.output_biases[0] = NEURAL_QUANTIZATION_SCALE as i16;
         let model = Network::create_neural_network(neural);
 
-        for side in ["w", "b",] {
+        for side in ["w", "b"] {
             let position = Position::parse_fen(&format!("4k3/8/8/8/8/8/4P3/4K3 {side} - - 0 1")).unwrap();
             assert_eq!(
                 model.evaluate_position(
                     &position,
-                    &model.build_accumulator(&position),
+                    &model.build_accumulator(&position)
                 ),
-                400,
+                400
             );
         }
     }
@@ -805,14 +805,14 @@ mod tests {
     fn test_outcome_head_matches_softmax_and_remains_finite_at_extreme_logits() {
         let position = Position::parse_fen(START_FEN).unwrap();
 
-        for (biases, expected) in [([256, 0, 0,], (1.0f64.exp() - 1.0) / (1.0f64.exp() + 2.0),), ([0, 256, 0,], 0.0,), ([0, 0, 256,], (1.0 - 1.0f64.exp()) / (1.0f64.exp() + 2.0),), ([4096, 4096, 4096,], 0.0,),] {
+        for (biases, expected) in [([256, 0, 0], (1.0f64.exp() - 1.0) / (1.0f64.exp() + 2.0)), ([0, 256, 0], 0.0), ([0, 0, 256], (1.0 - 1.0f64.exp()) / (1.0f64.exp() + 2.0)), ([4096, 4096, 4096], 0.0)] {
             let mut neural = NeuralNetwork::create_zero_network();
             neural.has_trained_outcome = true;
             neural.output_biases[1..4].copy_from_slice(&biases);
             let model = Network::create_neural_network(neural);
             let outcome = model.evaluate_expected_outcome(
                 &position,
-                &model.build_accumulator(&position),
+                &model.build_accumulator(&position)
             );
             assert!(outcome.is_finite());
             assert!((outcome - expected).abs() < 0.000000001);
@@ -828,7 +828,7 @@ mod tests {
         let position = Position::parse_fen(START_FEN).unwrap();
         assert!((model.evaluate_expected_outcome(
             &position,
-            &model.build_accumulator(&position),
+            &model.build_accumulator(&position)
         ) - 1.0f64.tanh()).abs() < 0.000000001);
     }
 
@@ -836,7 +836,7 @@ mod tests {
     fn test_extreme_neural_values_stay_outside_reserved_mate_scores() {
         let position = Position::parse_fen(START_FEN).unwrap();
 
-        for sign in [-1, 1,] {
+        for sign in [-1, 1] {
             let mut neural = NeuralNetwork::create_zero_network();
             neural.has_trained_value = true;
             neural.hidden_biases.fill(4096);
@@ -845,9 +845,9 @@ mod tests {
             assert_eq!(
                 model.evaluate_position(
                     &position,
-                    &model.build_accumulator(&position),
+                    &model.build_accumulator(&position)
                 ),
-                sign as i32 * 20000,
+                sign as i32 * 20000
             );
         }
     }

@@ -23,11 +23,11 @@ use crate::chess::types::{
     parse_square,
     PieceType,
     WHITE_KINGSIDE,
-    WHITE_QUEENSIDE,
+    WHITE_QUEENSIDE
 };
 
-const KING_DIRECTIONS: [[i32; 2]; 8] = [[1, 0,], [-1, 0,], [0, 1,], [0, -1,], [1, 1,], [1, -1,], [-1, 1,], [-1, -1,],];
-const KNIGHT_DIRECTIONS: [[i32; 2]; 8] = [[1, 2,], [2, 1,], [-1, 2,], [-2, 1,], [1, -2,], [2, -1,], [-1, -2,], [-2, -1,],];
+const KING_DIRECTIONS: [[i32; 2]; 8] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const KNIGHT_DIRECTIONS: [[i32; 2]; 8] = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
 const PIECE_NAMES: &[u8] = b"PNBRQKpnbrqk";
 const KNIGHT_ATTACKS: [Bitboard; BOARD_SQUARE_COUNT] = build_attack_masks(&KNIGHT_DIRECTIONS);
 const KING_ATTACKS: [Bitboard; BOARD_SQUARE_COUNT] = build_attack_masks(&KING_DIRECTIONS);
@@ -41,7 +41,7 @@ struct ZobristKeys {
     pieces: [[u64; BOARD_SQUARE_COUNT]; 12],
     castling: [u64; 16],
     en_passant: [u64; 16],
-    side: u64,
+    side: u64
 }
 
 const fn generate_random_key(seed: &mut u64) -> u64 {
@@ -58,7 +58,7 @@ const fn build_zobrist_keys() -> ZobristKeys {
         pieces: [[0; BOARD_SQUARE_COUNT]; 12],
         castling: [0; 16],
         en_passant: [0; 16],
-        side: 0,
+        side: 0
     };
     let mut seed = 0x616c656b68696e65;
     let mut piece_index = 0;
@@ -119,7 +119,7 @@ const fn build_attack_masks(directions: &[[i32; 2]; 8]) -> [Bitboard; BOARD_SQUA
 
 fn parse_counter(
     text: &str,
-    minimum: i32,
+    minimum: i32
 ) -> EngineResult<i32> {
     let counter = text.parse::<i32>().map_err(|_| EngineError::create_invalid_input("Failed to parse a FEN move counter."))?;
 
@@ -134,15 +134,15 @@ fn add_pawn_move(
     moves: &mut MoveList,
     origin: i32,
     destination: i32,
-    flag: MoveFlag,
+    flag: MoveFlag
 ) -> EngineResult<()> {
     if ((destination / 8) == 0) || ((destination / 8) == 7) {
-        for promotion in [PieceType::QUEEN, PieceType::ROOK, PieceType::BISHOP, PieceType::KNIGHT,] {
+        for promotion in [PieceType::QUEEN, PieceType::ROOK, PieceType::BISHOP, PieceType::KNIGHT] {
             moves.add_move(Move::create_move(
                 origin,
                 destination,
                 promotion,
-                flag,
+                flag
             ))?;
         }
 
@@ -153,7 +153,7 @@ fn add_pawn_move(
         origin,
         destination,
         PieceType::NONE,
-        flag,
+        flag
     ))?;
 
     return Ok(());
@@ -163,17 +163,17 @@ fn add_pawn_move(
     Clone,
     Copy,
     Debug,
-    Default,
+    Default
 )]
 pub struct PieceChange {
     pub square: i32,
     pub before: i32,
-    pub after: i32,
+    pub after: i32
 }
 
 #[derive(
     Clone,
-    Debug,
+    Debug
 )]
 pub struct UndoState {
     pub changes: [PieceChange; 4],
@@ -185,7 +185,7 @@ pub struct UndoState {
     history_count: usize,
     key: u64,
     pawn_key: u64,
-    null_depth: usize,
+    null_depth: usize
 }
 
 #[derive(Clone)]
@@ -203,7 +203,7 @@ pub struct Position {
     material_score: i32,
     key: u64,
     pawn_key: u64,
-    null_depth: usize,
+    null_depth: usize
 }
 
 impl Position {
@@ -232,7 +232,7 @@ impl Position {
             material_score: 0,
             key: 0,
             pawn_key: 0,
-            null_depth: 0,
+            null_depth: 0
         };
         let mut rank = 7;
         let mut file = 0;
@@ -267,7 +267,7 @@ impl Position {
 
                 position.replace_piece(
                     (rank * 8) + file,
-                    piece,
+                    piece
                 );
                 file += 1;
             }
@@ -289,11 +289,11 @@ impl Position {
 
         position.halfmove_count = parse_counter(
             fields[4],
-            0,
+            0
         )?;
         position.fullmove_number = parse_counter(
             fields[5],
-            1,
+            1
         )?;
 
         if fields[2] != "-" {
@@ -439,7 +439,7 @@ impl Position {
         fen.push_str(&format!(
             " {en_passant} {} {}",
             self.halfmove_count,
-            self.fullmove_number,
+            self.fullmove_number
         ));
 
         return fen;
@@ -447,7 +447,7 @@ impl Position {
 
     pub fn get_piece(
         &self,
-        square: i32,
+        square: i32
     ) -> i32 {
         return self.board[square as usize] as i32;
     }
@@ -458,7 +458,7 @@ impl Position {
 
     pub fn get_pieces(
         &self,
-        piece: i32,
+        piece: i32
     ) -> Bitboard {
         return self.piece_bitboards[get_piece_index(piece)];
     }
@@ -501,7 +501,7 @@ impl Position {
     pub fn is_square_attacked(
         &self,
         square: i32,
-        attacker: Color,
+        attacker: Color
     ) -> bool {
         let sign = if attacker == Color::WHITE {
             1
@@ -518,7 +518,7 @@ impl Position {
         };
 
         if (0..8).contains(&pawn_rank) {
-            for file_delta in [-1, 1,] {
+            for file_delta in [-1, 1] {
                 let pawn_file = file + file_delta;
 
                 if (0..8).contains(&pawn_file) && (self.get_piece((pawn_rank * 8) + pawn_file) == sign) {
@@ -563,7 +563,7 @@ impl Position {
 
     pub fn is_in_check(
         &self,
-        color: Color,
+        color: Color
     ) -> bool {
         let king_piece = if color == Color::WHITE {
             6
@@ -579,13 +579,13 @@ impl Position {
 
         return self.is_square_attacked(
             king.trailing_zeros() as i32,
-            get_opponent(color),
+            get_opponent(color)
         );
     }
 
     pub fn is_repetition(
         &self,
-        occurrence_count: usize,
+        occurrence_count: usize
     ) -> bool {
         if self.null_depth != 0 {
             return false;
@@ -633,7 +633,7 @@ impl Position {
     fn replace_piece(
         &mut self,
         square: i32,
-        piece: i32,
+        piece: i32
     ) {
         let square_index = square as usize;
         let previous_piece = self.get_piece(square);
@@ -670,17 +670,17 @@ impl Position {
         &mut self,
         undo: &mut UndoState,
         square: i32,
-        piece: i32,
+        piece: i32
     ) {
         undo.changes[undo.change_count] = PieceChange {
             square,
             before: self.get_piece(square),
-            after: piece,
+            after: piece
         };
         undo.change_count += 1;
         self.replace_piece(
             square,
-            piece,
+            piece
         );
     }
 
@@ -697,7 +697,7 @@ impl Position {
 
         let captured_square = self.en_passant_square - (sign * 8);
 
-        for delta in [-1, 1,] {
+        for delta in [-1, 1] {
             let origin = captured_square + delta;
 
             if !(0..BOARD_SQUARE_COUNT as i32).contains(&origin) || ((origin / 8) != (captured_square / 8)) || (self.get_piece(origin) != sign) {
@@ -707,15 +707,15 @@ impl Position {
             let mut candidate = self.clone();
             candidate.replace_piece(
                 origin,
-                0,
+                0
             );
             candidate.replace_piece(
                 captured_square,
-                0,
+                0
             );
             candidate.replace_piece(
                 self.en_passant_square,
-                sign,
+                sign
             );
 
             if !candidate.is_in_check(self.side_to_move) {
@@ -750,7 +750,7 @@ impl Position {
 
     pub fn make_move(
         &mut self,
-        chess_move: Move,
+        chess_move: Move
     ) -> EngineResult<UndoState> {
         if self.history_count >= MAXIMUM_HISTORY_COUNT {
             return Err(EngineError::create_invalid_input("Failed to make a move because the position history is full."));
@@ -766,7 +766,7 @@ impl Position {
             history_count: self.history_count,
             key: self.key,
             pawn_key: self.pawn_key,
-            null_depth: self.null_depth,
+            null_depth: self.null_depth
         };
         let origin = chess_move.get_origin();
         let destination = chess_move.get_destination();
@@ -786,7 +786,7 @@ impl Position {
         self.apply_change(
             &mut undo,
             origin,
-            0,
+            0
         );
         self.apply_change(
             &mut undo,
@@ -796,14 +796,14 @@ impl Position {
                 piece
             } else {
                 sign * chess_move.get_promotion() as i32
-            },
+            }
         );
 
         if chess_move.has_flag(MoveFlag::EN_PASSANT) {
             self.apply_change(
                 &mut undo,
                 destination - (sign * 8),
-                0,
+                0
             );
         }
 
@@ -818,12 +818,12 @@ impl Position {
             self.apply_change(
                 &mut undo,
                 rook_origin,
-                0,
+                0
             );
             self.apply_change(
                 &mut undo,
                 rook_destination,
-                sign * 4,
+                sign * 4
             );
         }
 
@@ -835,13 +835,13 @@ impl Position {
             });
         }
 
-        for square in [origin, destination,] {
+        for square in [origin, destination] {
             match square {
                 0 => self.castling_rights &= !WHITE_QUEENSIDE,
                 7 => self.castling_rights &= !WHITE_KINGSIDE,
                 56 => self.castling_rights &= !BLACK_QUEENSIDE,
                 63 => self.castling_rights &= !BLACK_KINGSIDE,
-                _ => (),
+                _ => ()
             }
         }
 
@@ -874,12 +874,12 @@ impl Position {
 
     pub fn unmake_move(
         &mut self,
-        undo: &UndoState,
+        undo: &UndoState
     ) {
         for change in undo.changes[..undo.change_count].iter().rev() {
             self.replace_piece(
                 change.square,
-                change.before,
+                change.before
             );
         }
 
@@ -909,7 +909,7 @@ impl Position {
             history_count: self.history_count,
             key: self.key,
             pawn_key: self.pawn_key,
-            null_depth: self.null_depth,
+            null_depth: self.null_depth
         };
 
         if self.has_legal_en_passant() {
@@ -940,7 +940,7 @@ impl Position {
 
     fn generate_pseudo_legal_moves(
         &self,
-        should_generate_tactical_only: bool,
+        should_generate_tactical_only: bool
     ) -> EngineResult<MoveList> {
         let mut moves = MoveList::default();
 
@@ -968,7 +968,7 @@ impl Position {
                             &mut moves,
                             origin,
                             destination,
-                            MoveFlag::QUIET,
+                            MoveFlag::QUIET
                         )?;
                     }
 
@@ -983,12 +983,12 @@ impl Position {
                             &mut moves,
                             origin,
                             destination + (sign * 8),
-                            MoveFlag::DOUBLE_PUSH,
+                            MoveFlag::DOUBLE_PUSH
                         )?;
                     }
                 }
 
-                for delta in [-1, 1,] {
+                for delta in [-1, 1] {
                     let target = destination + delta;
 
                     if !(0..8).contains(&(file + delta)) || !(0..BOARD_SQUARE_COUNT as i32).contains(&target) {
@@ -1002,14 +1002,14 @@ impl Position {
                             &mut moves,
                             origin,
                             target,
-                            MoveFlag::CAPTURE,
+                            MoveFlag::CAPTURE
                         )?;
                     } else if target == self.en_passant_square {
                         add_pawn_move(
                             &mut moves,
                             origin,
                             target,
-                            MoveFlag(MoveFlag::CAPTURE.0 | MoveFlag::EN_PASSANT.0),
+                            MoveFlag(MoveFlag::CAPTURE.0 | MoveFlag::EN_PASSANT.0)
                         )?;
                     }
                 }
@@ -1044,7 +1044,7 @@ impl Position {
                             MoveFlag::QUIET
                         } else {
                             MoveFlag::CAPTURE
-                        },
+                        }
                     ))?;
                 }
 
@@ -1077,7 +1077,7 @@ impl Position {
                                 MoveFlag::QUIET
                             } else {
                                 MoveFlag::CAPTURE
-                            },
+                            }
                         ))?;
                     }
 
@@ -1100,7 +1100,7 @@ impl Position {
 
             let rights = self.castling_rights >> (get_color_index(self.side_to_move) * 2);
 
-            for is_kingside in [true, false,] {
+            for is_kingside in [true, false] {
                 let right = if is_kingside {
                     1
                 } else {
@@ -1131,16 +1131,16 @@ impl Position {
 
                 if is_clear && !self.is_square_attacked(
                     king_square + step,
-                    get_opponent(self.side_to_move),
+                    get_opponent(self.side_to_move)
                 ) && !self.is_square_attacked(
                     king_square + (step * 2),
-                    get_opponent(self.side_to_move),
+                    get_opponent(self.side_to_move)
                 ) {
                     moves.add_move(Move::create_move(
                         king_square,
                         king_square + (step * 2),
                         PieceType::NONE,
-                        MoveFlag::CASTLE,
+                        MoveFlag::CASTLE
                     ))?;
                 }
             }
@@ -1151,7 +1151,7 @@ impl Position {
 
     pub fn generate_legal_moves(
         &mut self,
-        should_generate_tactical_only: bool,
+        should_generate_tactical_only: bool
     ) -> EngineResult<MoveList> {
         let candidates = self.generate_pseudo_legal_moves(should_generate_tactical_only)?;
         let mut legal_moves = MoveList::default();
@@ -1189,7 +1189,7 @@ impl Position {
 
     pub fn find_legal_move(
         &mut self,
-        uci_move: &str,
+        uci_move: &str
     ) -> EngineResult<Move> {
         let moves = self.generate_legal_moves(false)?;
 
@@ -1250,7 +1250,7 @@ impl Position {
 
 pub fn count_perft(
     position: &mut Position,
-    depth_plies: i32,
+    depth_plies: i32
 ) -> EngineResult<u64> {
     if (depth_plies < 0) || (depth_plies >= MAXIMUM_PLY_COUNT as i32) {
         return Err(EngineError::create_invalid_input("Failed to count perft because the depth is invalid."));
@@ -1272,7 +1272,7 @@ pub fn count_perft(
         let undo = position.make_move(chess_move)?;
         let subtree = count_perft(
             position,
-            depth_plies - 1,
+            depth_plies - 1
         );
         position.unmake_move(&undo);
         node_count += subtree?;

@@ -24,3 +24,12 @@ jobs:
                   uv export --locked --all-extras --all-groups --no-emit-local --no-hashes --output-file build/security/requirements.txt
             - name: Audit Python Dependencies
               run: uvx pip-audit==2.10.1 --no-deps --disable-pip --requirement build/security/requirements.txt
+            - name: Install Pinned Rust
+              run: |
+                  rust_version=$(awk '$1 == "rust" { print $2 }' .tool-versions)
+                  rustup toolchain install "$rust_version" --profile minimal
+                  rustup default "$rust_version"
+            - name: Install Cargo Audit
+              run: cargo install cargo-audit --version 0.22.2 --locked
+            - name: Audit Rust Dependencies
+              run: cargo audit --deny warnings

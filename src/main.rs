@@ -6,23 +6,23 @@ use std::time::Instant;
 
 use alekhine::chess::position::{
     count_perft,
-    Position,
+    Position
 };
 use alekhine::chess::types::{
     EngineError,
     EngineResult,
     MAXIMUM_PLY_COUNT,
-    START_FEN,
+    START_FEN
 };
 use alekhine::evaluation::network::Network;
 use alekhine::evaluation::stockfish_network::{
     STOCKFISH_BUCKET_COUNT,
-    StockfishNetwork,
+    StockfishNetwork
 };
 use alekhine::protocol::uci::UciSession;
 use alekhine::training::native::{
     train_network,
-    TrainingOptions,
+    TrainingOptions
 };
 use alekhine::training::stockfish::fine_tune_stockfish;
 
@@ -46,7 +46,7 @@ fn run_engine() -> EngineResult<ExitCode> {
     if arguments.is_empty() {
         let mut session = UciSession::create_session(
             io::stdin().lock(),
-            io::stdout(),
+            io::stdout()
         )?;
         session.run_session()?;
 
@@ -59,27 +59,27 @@ fn run_engine() -> EngineResult<ExitCode> {
         let network = Network::create_network();
         println!(
             "alekhine {}",
-            env!("CARGO_PKG_VERSION"),
+            env!("CARGO_PKG_VERSION")
         );
         println!("A research-grade chess engine.");
         println!("Author: Mayaz Rakib.");
         println!("Copyright (C) 2026 Mayaz Rakib.");
         println!(
             "License: {}.",
-            env!("CARGO_PKG_LICENSE"),
+            env!("CARGO_PKG_LICENSE")
         );
         println!(
             "Revision: {}.",
-            env!("ALEKHINE_REVISION"),
+            env!("ALEKHINE_REVISION")
         );
         println!(
             "Compiler: {}.",
-            env!("ALEKHINE_COMPILER"),
+            env!("ALEKHINE_COMPILER")
         );
         println!("Rust edition: 2024.");
         println!(
             "Network fingerprint: {}.",
-            network.get_fingerprint(),
+            network.get_fingerprint()
         );
         println!("The bundled bootstrap weights are untrained.");
     } else if (command == "bench") && (arguments.len() <= 2) {
@@ -108,20 +108,20 @@ fn run_engine() -> EngineResult<ExitCode> {
                 let undo = position.make_move(chess_move)?;
                 let subtree = count_perft(
                     &mut position,
-                    depth_plies - 1,
+                    depth_plies - 1
                 );
                 position.unmake_move(&undo);
                 let subtree_count = subtree?;
                 node_count += subtree_count;
                 println!(
                     "{} {subtree_count}",
-                    chess_move.get_uci(),
+                    chess_move.get_uci()
                 );
             }
         } else {
             node_count = count_perft(
                 &mut position,
-                depth_plies,
+                depth_plies
             )?;
         }
 
@@ -133,27 +133,27 @@ fn run_engine() -> EngineResult<ExitCode> {
         let board = std::array::from_fn(|square| position.get_piece(square as i32));
         let features = network.build_features(
             &board,
-            position.get_side_to_move(),
+            position.get_side_to_move()
         );
         println!(
             "{{\"hidden_width\":{},\"network_fingerprint\":{},\"bucket_index\":{},\"centipawn_scale\":{},\"buckets\":[",
             network.get_hidden_width(),
             network.get_fingerprint(),
             features.bucket_index,
-            features.centipawn_scale,
+            features.centipawn_scale
         );
 
         for bucket_index in 0..STOCKFISH_BUCKET_COUNT {
             let evaluation = network.evaluate_features(
                 &features,
-                bucket_index,
+                bucket_index
             );
             let separator = if bucket_index + 1 == STOCKFISH_BUCKET_COUNT { "" } else { "," };
             println!(
                 "{{\"bucket_index\":{bucket_index},\"psqt_score\":{},\"positional_score\":{},\"centipawn_score\":{}}}{separator}",
                 evaluation.psqt_score,
                 evaluation.positional_score,
-                evaluation.centipawn_score,
+                evaluation.centipawn_score
             );
         }
 
@@ -196,7 +196,7 @@ fn run_engine() -> EngineResult<ExitCode> {
                     .map_err(|_| EngineError::create_invalid_input("Failed to parse the training seed."))?,
                 "--maximum_record_count" => options.maximum_record_count = option_value.parse()
                     .map_err(|_| EngineError::create_invalid_input("Failed to parse the training record budget."))?,
-                _ => return Err(EngineError::create_invalid_input("Failed to parse an unsupported training option.")),
+                _ => return Err(EngineError::create_invalid_input("Failed to parse an unsupported training option."))
             }
 
             index += 2;
@@ -208,7 +208,7 @@ fn run_engine() -> EngineResult<ExitCode> {
                 Path::new(&arguments[2]),
                 Path::new(&arguments[3]),
                 &options,
-                &mut |message| println!("{message}"),
+                &mut |message| println!("{message}")
             )?;
             println!(
                 "Saved Stockfish network fingerprint {} from epoch {} with {} changed parameters; validation loss changed from {:.6} to {:.6}.",
@@ -216,24 +216,24 @@ fn run_engine() -> EngineResult<ExitCode> {
                 report.best_epoch,
                 report.changed_parameter_count,
                 report.initial_validation_loss,
-                report.best_validation_loss,
+                report.best_validation_loss
             );
         } else {
             let report = train_network(
                 Path::new(&arguments[1]),
                 Path::new(&arguments[2]),
                 &options,
-                &mut |message| println!("{message}"),
+                &mut |message| println!("{message}")
             )?;
             println!(
                 "Saved network fingerprint {} with best validation loss {:.6}; initial loss was {:.6}.",
                 report.network_fingerprint,
                 report.best_validation_loss,
-                report.initial_validation_loss,
+                report.initial_validation_loss
             );
             println!(
                 "Maximum sampled quantization error: {:.2} centipawns.",
-                report.maximum_quantization_error_centipawns,
+                report.maximum_quantization_error_centipawns
             );
         }
     } else if (command == "export_network") && (arguments.len() == 2) {

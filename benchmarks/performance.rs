@@ -5,14 +5,14 @@ use std::fs::OpenOptions;
 use std::hint::black_box;
 use std::io::{
     BufWriter,
-    Write,
+    Write
 };
 use std::path::Path;
 use std::time::Instant;
 
 use alekhine::chess::position::{
     count_perft,
-    Position,
+    Position
 };
 use alekhine::chess::tactical::calculate_exchange_score;
 use alekhine::chess::types::START_FEN;
@@ -21,11 +21,11 @@ use alekhine::engine::search::{
     SearchControl,
     SearchLimits,
     SearchOptions,
-    SearchResult,
+    SearchResult
 };
 use alekhine::engine::transposition_table::{
     BoundType,
-    TranspositionTable,
+    TranspositionTable
 };
 use alekhine::evaluation::network::Network;
 use alekhine::evaluation::neural::encode_features;
@@ -42,7 +42,7 @@ const SPECIAL_POSITIONS: [&str; 5] = [
     "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
     "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
     "4k3/P7/8/8/8/8/7p/4K3 w - - 0 1",
-    "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1",
+    "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1"
 ];
 
 struct BenchmarkOptions {
@@ -53,7 +53,7 @@ struct BenchmarkOptions {
     network_path: Option<String>,
     suite: String,
     dataset_path: Option<String>,
-    record_count: usize,
+    record_count: usize
 }
 
 fn parse_options() -> BenchmarkResult<BenchmarkOptions> {
@@ -65,7 +65,7 @@ fn parse_options() -> BenchmarkResult<BenchmarkOptions> {
         network_path: None,
         suite: String::from("all"),
         dataset_path: None,
-        record_count: 256,
+        record_count: 256
     };
     let mut arguments = env::args().skip(1);
 
@@ -85,7 +85,7 @@ fn parse_options() -> BenchmarkResult<BenchmarkOptions> {
             "--suite" => options.suite = parameter,
             "--dataset" => options.dataset_path = Some(parameter),
             "--records" => options.record_count = parameter.parse()?,
-            _ => return Err("Failed to parse an unknown benchmark argument.".into()),
+            _ => return Err("Failed to parse an unknown benchmark argument.".into())
         }
     }
 
@@ -94,7 +94,7 @@ fn parse_options() -> BenchmarkResult<BenchmarkOptions> {
         || !(32..=1_000_000).contains(&options.node_count)
         || !(1..=6).contains(&options.depth_plies)
         || !(32..=100_000).contains(&options.record_count)
-        || !["all", "micro", "search",].contains(&options.suite.as_str())
+        || !["all", "micro", "search"].contains(&options.suite.as_str())
     {
         return Err("Failed to validate bounded benchmark options.".into());
     }
@@ -109,7 +109,7 @@ fn load_positions() -> BenchmarkResult<Vec<Position>> {
         let fields: Vec<&str> = line.split_whitespace().take(4).collect();
         positions.push(Position::parse_fen(&format!(
             "{} 0 1",
-            fields.join(" "),
+            fields.join(" ")
         ))?);
     }
 
@@ -122,10 +122,10 @@ fn load_positions() -> BenchmarkResult<Vec<Position>> {
 
 fn measure_operation<F>(
     operation: &mut F,
-    iteration_count: u64,
+    iteration_count: u64
 ) -> BenchmarkResult<(
     u128,
-    u64,
+    u64
 )>
 where
     F: FnMut(u64) -> BenchmarkResult<u64>,
@@ -137,7 +137,7 @@ where
         checksum = checksum.wrapping_mul(CHECKSUM_MULTIPLIER) ^ black_box(operation(index)?);
     }
 
-    return Ok((started_at.elapsed().as_nanos(), checksum,));
+    return Ok((started_at.elapsed().as_nanos(), checksum));
 }
 
 fn write_sample(
@@ -147,10 +147,10 @@ fn write_sample(
     sample_index: usize,
     operation_count: u64,
     elapsed_nanoseconds: u128,
-    checksum: u64,
+    checksum: u64
 ) {
     println!(
-        "{{\"suite\":\"micro\",\"name\":\"{name}\",\"model\":\"{model}\",\"phase\":\"{phase}\",\"sample_index\":{sample_index},\"operation_count\":{operation_count},\"elapsed_nanoseconds\":{elapsed_nanoseconds},\"checksum\":{checksum}}}",
+        "{{\"suite\":\"micro\",\"name\":\"{name}\",\"model\":\"{model}\",\"phase\":\"{phase}\",\"sample_index\":{sample_index},\"operation_count\":{operation_count},\"elapsed_nanoseconds\":{elapsed_nanoseconds},\"checksum\":{checksum}}}"
     );
 }
 
@@ -158,14 +158,14 @@ fn run_case<F>(
     name: &str,
     model: &str,
     options: &BenchmarkOptions,
-    mut operation: F,
+    mut operation: F
 ) -> BenchmarkResult<()>
 where
     F: FnMut(u64) -> BenchmarkResult<u64>,
 {
-    let (elapsed_nanoseconds, checksum,) = measure_operation(
+    let (elapsed_nanoseconds, checksum) = measure_operation(
         &mut operation,
-        1,
+        1
     )?;
     write_sample(
         name,
@@ -174,14 +174,14 @@ where
         0,
         1,
         elapsed_nanoseconds,
-        checksum,
+        checksum
     );
     let mut iteration_count = 1;
 
     while iteration_count < MAXIMUM_ITERATION_COUNT {
-        let (elapsed_nanoseconds, _,) = measure_operation(
+        let (elapsed_nanoseconds, _) = measure_operation(
             &mut operation,
-            iteration_count,
+            iteration_count
         )?;
 
         if elapsed_nanoseconds >= options.minimum_milliseconds * 1_000_000 {
@@ -194,14 +194,14 @@ where
     for _ in 0..2 {
         black_box(measure_operation(
             &mut operation,
-            iteration_count,
+            iteration_count
         )?);
     }
 
     for sample_index in 0..options.sample_count {
-        let (elapsed_nanoseconds, checksum,) = measure_operation(
+        let (elapsed_nanoseconds, checksum) = measure_operation(
             &mut operation,
-            iteration_count,
+            iteration_count
         )?;
         write_sample(
             name,
@@ -210,7 +210,7 @@ where
             sample_index,
             iteration_count,
             elapsed_nanoseconds,
-            checksum,
+            checksum
         );
     }
 
@@ -220,7 +220,7 @@ where
 fn run_microbenchmarks(
     network: &Network,
     model: &str,
-    options: &BenchmarkOptions,
+    options: &BenchmarkOptions
 ) -> BenchmarkResult<()> {
     let mut positions = load_positions()?;
     let position_count = positions.len();
@@ -230,15 +230,15 @@ fn run_microbenchmarks(
     let mut changes = Vec::new();
     let mut boards = Vec::new();
 
-    for (index, position,) in positions.iter_mut().enumerate() {
+    for (index, position) in positions.iter_mut().enumerate() {
         let legal_moves = position.generate_legal_moves(false)?;
         let undo = position.make_move(legal_moves.moves[0])?;
         assert_eq!(
             network.update_accumulator(
                 &accumulators[index],
-                &undo,
+                &undo
             ),
-            network.build_accumulator(position),
+            network.build_accumulator(position)
         );
         position.unmake_move(&undo);
         changes.push(undo);
@@ -246,7 +246,7 @@ fn run_microbenchmarks(
         boards.push(std::array::from_fn(|square| position.get_piece(square as i32)));
         assert_eq!(
             position.get_fen(),
-            fens[index],
+            fens[index]
         );
         assert!(position.has_valid_state());
     }
@@ -255,21 +255,21 @@ fn run_microbenchmarks(
         "parse_fen",
         model,
         options,
-        |index| Ok(black_box(Position::parse_fen(black_box(&fens[index as usize % position_count]))?).get_key()),
+        |index| Ok(black_box(Position::parse_fen(black_box(&fens[index as usize % position_count]))?).get_key())
     )?;
     run_case(
         "serialize_fen",
         model,
         options,
-        |index| Ok(black_box(positions[index as usize % position_count].get_fen()).len() as u64),
+        |index| Ok(black_box(positions[index as usize % position_count].get_fen()).len() as u64)
     )?;
 
-    for (name, is_tactical,) in [("legal_moves", false,), ("tactical_moves", true,),] {
+    for (name, is_tactical) in [("legal_moves", false), ("tactical_moves", true)] {
         run_case(
             name,
             model,
             options,
-            |index| Ok(black_box(positions[index as usize % position_count].generate_legal_moves(is_tactical)?).count as u64),
+            |index| Ok(black_box(positions[index as usize % position_count].generate_legal_moves(is_tactical)?).count as u64)
         )?;
     }
 
@@ -277,7 +277,7 @@ fn run_microbenchmarks(
         "has_legal_move",
         model,
         options,
-        |index| Ok(black_box(positions[index as usize % position_count].has_legal_move()?) as u64),
+        |index| Ok(black_box(positions[index as usize % position_count].has_legal_move()?) as u64)
     )?;
     run_case(
         "make_unmake",
@@ -290,13 +290,13 @@ fn run_microbenchmarks(
             positions[slot].unmake_move(&undo);
 
             return Ok(key);
-        },
+        }
     )?;
     run_case(
         "accumulator_full",
         model,
         options,
-        |index| Ok(black_box(network.build_accumulator(black_box(&positions[index as usize % position_count]))).bootstrap[0] as u64),
+        |index| Ok(black_box(network.build_accumulator(black_box(&positions[index as usize % position_count]))).bootstrap[0] as u64)
     )?;
     run_case(
         "accumulator_incremental",
@@ -306,17 +306,17 @@ fn run_microbenchmarks(
             let slot = index as usize % position_count;
             let accumulator = network.update_accumulator(
                 black_box(&accumulators[slot]),
-                black_box(&changes[slot]),
+                black_box(&changes[slot])
             );
 
             return Ok(black_box(accumulator).bootstrap[0] as u64);
-        },
+        }
     )?;
     run_case(
         "neural_features",
         model,
         options,
-        |index| Ok(black_box(encode_features(black_box(&boards[index as usize % position_count]))).counts[0] as u64),
+        |index| Ok(black_box(encode_features(black_box(&boards[index as usize % position_count]))).counts[0] as u64)
     )?;
     run_case(
         "evaluate_value",
@@ -327,9 +327,9 @@ fn run_microbenchmarks(
 
             return Ok(black_box(network.evaluate_position(
                 black_box(&positions[slot]),
-                black_box(&accumulators[slot]),
+                black_box(&accumulators[slot])
             )) as u64);
-        },
+        }
     )?;
     run_case(
         "evaluate_policy_batch",
@@ -340,11 +340,11 @@ fn run_microbenchmarks(
             let policies = network.evaluate_policies(
                 black_box(&positions[slot]),
                 black_box(&accumulators[slot]),
-                black_box(&moves[slot]),
+                black_box(&moves[slot])
             );
 
             return Ok(black_box(policies)[0].to_bits());
-        },
+        }
     )?;
     run_case(
         "static_exchange",
@@ -356,9 +356,9 @@ fn run_microbenchmarks(
 
             return Ok(black_box(calculate_exchange_score(
                 black_box(&positions[slot]),
-                black_box(moves[slot].moves[move_index]),
+                black_box(moves[slot].moves[move_index])
             )) as u64);
-        },
+        }
     )?;
     let mut table = TranspositionTable::create_table(16)?;
 
@@ -374,40 +374,40 @@ fn run_microbenchmarks(
                 50,
                 4,
                 BoundType::EXACT,
-                0,
+                0
             );
             let entry = black_box(table.probe_position(black_box(key))).ok_or("Failed to recover a benchmark transposition.")?;
 
             return Ok(entry.key);
-        },
+        }
     )?;
 
-    for (slot, expected_count,) in [(0, 8902,), (4, 97862,), (5, 2812,),] {
+    for (slot, expected_count) in [(0, 8902), (4, 97862), (5, 2812)] {
         let actual_count = count_perft(
             &mut positions[slot],
-            3,
+            3
         )?;
         assert_eq!(
             actual_count,
-            expected_count,
+            expected_count
         );
         run_case(
             &format!(
-                "perft_3_position_{slot}",
+                "perft_3_position_{slot}"
             ),
             model,
             options,
             |_| Ok(black_box(count_perft(
                 &mut positions[slot],
-                3,
-            )?)),
+                3
+            )?))
         )?;
     }
 
-    for (index, position,) in positions.iter().enumerate() {
+    for (index, position) in positions.iter().enumerate() {
         assert_eq!(
             position.get_fen(),
-            fens[index],
+            fens[index]
         );
         assert!(position.has_valid_state());
     }
@@ -420,7 +420,7 @@ fn execute_search(
     network: &Network,
     table: &mut TranspositionTable,
     options: SearchOptions,
-    limits: &SearchLimits,
+    limits: &SearchLimits
 ) -> BenchmarkResult<SearchResult> {
     let control = SearchControl::default();
     control.start_search(limits);
@@ -428,30 +428,30 @@ fn execute_search(
         network,
         table,
         &control,
-        options,
+        options
     )?;
 
     return Ok(search.run_search(
         position.clone(),
         limits,
-        &mut |_| {},
+        &mut |_| {}
     )?);
 }
 
 fn run_search_benchmarks(
     network: &Network,
     model: &str,
-    options: &BenchmarkOptions,
+    options: &BenchmarkOptions
 ) -> BenchmarkResult<()> {
     let mut positions = load_positions()?;
-    let profiles = ["hybrid", "policy_off", "full_search", "multipv_3", "hash_1", "hash_64",];
+    let profiles = ["hybrid", "policy_off", "full_search", "multipv_3", "hash_1", "hash_64"];
 
     for profile in profiles {
         let mut search_options = SearchOptions::default();
         let hash_mib = match profile {
             "hash_1" => 1,
             "hash_64" => 64,
-            _ => 16,
+            _ => 16
         };
 
         match profile {
@@ -461,15 +461,15 @@ fn run_search_benchmarks(
                 search_options.is_selective_search_enabled = false;
             },
             "multipv_3" => search_options.variation_count = 3,
-            _ => {},
+            _ => {}
         }
 
         let mut table = TranspositionTable::create_table(hash_mib)?;
 
-        for (position_index, position,) in positions.iter_mut().enumerate() {
+        for (position_index, position) in positions.iter_mut().enumerate() {
             let legal_moves = position.generate_legal_moves(false)?;
 
-            for budget in ["nodes", "depth",] {
+            for budget in ["nodes", "depth"] {
                 let limits = if budget == "nodes" {
                     SearchLimits {
                         node_count: options.node_count,
@@ -482,7 +482,7 @@ fn run_search_benchmarks(
                     }
                 };
 
-                for hash_state in ["cleared", "warm",] {
+                for hash_state in ["cleared", "warm"] {
                     for sample_index in 0..(options.sample_count + 1) {
                         table.clear_table();
 
@@ -492,7 +492,7 @@ fn run_search_benchmarks(
                                 network,
                                 &mut table,
                                 search_options,
-                                &limits,
+                                &limits
                             )?);
                         }
 
@@ -502,7 +502,7 @@ fn run_search_benchmarks(
                             network,
                             &mut table,
                             search_options,
-                            &limits,
+                            &limits
                         )?;
                         let elapsed_nanoseconds = started_at.elapsed().as_nanos();
                         assert!(legal_moves.moves[..legal_moves.count].contains(&search_result.best_move));
@@ -513,7 +513,7 @@ fn run_search_benchmarks(
                         let depth_plies = search_result.completed_depth_plies;
                         let score = search_result.score;
                         println!(
-                            "{{\"suite\":\"search\",\"name\":\"{profile}_position_{position_index}_{budget}_{hash_state}\",\"model\":\"{model}\",\"phase\":\"{phase}\",\"sample_index\":{sample_index},\"operation_count\":1,\"elapsed_nanoseconds\":{elapsed_nanoseconds},\"node_count\":{node_count},\"completed_depth_plies\":{depth_plies},\"best_move\":\"{best_move}\",\"score_centipawns\":{score},\"hash_mib\":{hash_mib}}}",
+                            "{{\"suite\":\"search\",\"name\":\"{profile}_position_{position_index}_{budget}_{hash_state}\",\"model\":\"{model}\",\"phase\":\"{phase}\",\"sample_index\":{sample_index},\"operation_count\":1,\"elapsed_nanoseconds\":{elapsed_nanoseconds},\"node_count\":{node_count},\"completed_depth_plies\":{depth_plies},\"best_move\":\"{best_move}\",\"score_centipawns\":{score},\"hash_mib\":{hash_mib}}}"
                         );
                     }
                 }
@@ -526,7 +526,7 @@ fn run_search_benchmarks(
 
 fn generate_dataset(
     path: &Path,
-    record_count: usize,
+    record_count: usize
 ) -> BenchmarkResult<()> {
     let file = OpenOptions::new().write(true).create_new(true).open(path)?;
     let mut writer = BufWriter::new(file);
@@ -556,14 +556,14 @@ fn generate_dataset(
                 0 => String::from("game_0"),
                 1 => String::from("game_3"),
                 _ => format!(
-                    "performance_game_{game_index}",
-                ),
+                    "performance_game_{game_index}"
+                )
             };
             writeln!(
                 writer,
                 "{fen} | {} | 0.5 | {}:1 | {game_id}",
                 position.get_material_score(),
-                legal_moves.moves[0].get_uci(),
+                legal_moves.moves[0].get_uci()
             )?;
             written_count += 1;
 
@@ -590,34 +590,34 @@ fn run_benchmarks() -> BenchmarkResult<()> {
     if let Some(path) = &options.dataset_path {
         return generate_dataset(
             Path::new(path),
-            options.record_count,
+            options.record_count
         );
     }
 
-    for (position_index, position,) in load_positions()?.iter().enumerate() {
+    for (position_index, position) in load_positions()?.iter().enumerate() {
         println!(
             "{{\"suite\":\"metadata\",\"position_index\":{position_index},\"fen\":\"{}\"}}",
-            position.get_fen(),
+            position.get_fen()
         );
     }
 
-    let mut networks = vec![("bootstrap", Network::create_network(),),];
+    let mut networks = vec![("bootstrap", Network::create_network())];
 
     if let Some(path) = &options.network_path {
-        networks.push(("nnue", Network::load_network(Path::new(path))?,));
+        networks.push(("nnue", Network::load_network(Path::new(path))?));
     }
 
-    for (model, network,) in networks {
+    for (model, network) in networks {
         println!(
             "{{\"suite\":\"metadata\",\"model\":\"{model}\",\"network_fingerprint\":{}}}",
-            network.get_fingerprint(),
+            network.get_fingerprint()
         );
 
         if options.suite != "search" {
             run_microbenchmarks(
                 &network,
                 model,
-                &options,
+                &options
             )?;
         }
 
@@ -625,7 +625,7 @@ fn run_benchmarks() -> BenchmarkResult<()> {
             run_search_benchmarks(
                 &network,
                 model,
-                &options,
+                &options
             )?;
         }
     }
@@ -636,7 +636,7 @@ fn run_benchmarks() -> BenchmarkResult<()> {
 fn main() {
     if let Err(error) = run_benchmarks() {
         eprintln!(
-            "Failed to complete performance testing: {error}",
+            "Failed to complete performance testing: {error}"
         );
         std::process::exit(1);
     }

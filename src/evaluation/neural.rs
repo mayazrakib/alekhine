@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::chess::fingerprint::compute_byte_fingerprint;
 use crate::chess::position::{
     Position,
-    UndoState,
+    UndoState
 };
 use crate::chess::tactical::can_attack_square;
 use crate::chess::types::{
@@ -14,7 +14,7 @@ use crate::chess::types::{
     EngineError,
     EngineResult,
     get_piece_index,
-    Move,
+    Move
 };
 
 pub const NEURAL_HIDDEN_COUNT: usize = 128;
@@ -35,11 +35,11 @@ const MAXIMUM_FEATURE_COUNT: usize = BOARD_SQUARE_COUNT + 144;
     Debug,
     Default,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 pub struct SparseFeature {
     pub index: u16,
-    pub count: u16,
+    pub count: u16
 }
 
 #[derive(
@@ -47,18 +47,18 @@ pub struct SparseFeature {
     Copy,
     Debug,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 pub struct FeatureSet {
     pub features: [[SparseFeature; MAXIMUM_FEATURE_COUNT]; 2],
-    pub counts: [usize; 2],
+    pub counts: [usize; 2]
 }
 
 impl Default for FeatureSet {
     fn default() -> Self {
         return Self {
             features: [[SparseFeature::default(); MAXIMUM_FEATURE_COUNT]; 2],
-            counts: [0; 2],
+            counts: [0; 2]
         };
     }
 }
@@ -68,12 +68,12 @@ impl Default for FeatureSet {
     Copy,
     Debug,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 pub struct NeuralAccumulator {
     pub sums: [[i32; NEURAL_HIDDEN_COUNT]; 2],
     pub board: [i32; BOARD_SQUARE_COUNT],
-    pub features: FeatureSet,
+    pub features: FeatureSet
 }
 
 impl Default for NeuralAccumulator {
@@ -81,7 +81,7 @@ impl Default for NeuralAccumulator {
         return Self {
             sums: [[0; NEURAL_HIDDEN_COUNT]; 2],
             board: [0; BOARD_SQUARE_COUNT],
-            features: FeatureSet::default(),
+            features: FeatureSet::default()
         };
     }
 }
@@ -94,7 +94,7 @@ pub struct NeuralNetwork {
     pub output_biases: [i16; NEURAL_HEAD_COUNT],
     pub has_trained_value: bool,
     pub has_trained_policy: bool,
-    pub has_trained_outcome: bool,
+    pub has_trained_outcome: bool
 }
 
 pub fn encode_features(board: &[i32; BOARD_SQUARE_COUNT]) -> FeatureSet {
@@ -114,7 +114,7 @@ pub fn encode_features(board: &[i32; BOARD_SQUARE_COUNT]) -> FeatureSet {
             if can_attack_square(
                 board,
                 origin,
-                destination,
+                destination
             ) {
                 interactions[get_piece_index(board[origin])][get_piece_index(board[destination])] += 1;
             }
@@ -144,7 +144,7 @@ pub fn encode_features(board: &[i32; BOARD_SQUARE_COUNT]) -> FeatureSet {
             let oriented_square = square ^ (perspective * 56) ^ mirror_mask;
             features[count] = SparseFeature {
                 index: ((king_bucket * 768) + (get_piece_index(piece * sign) * 64) + oriented_square) as u16,
-                count: 1,
+                count: 1
             };
             count += 1;
         }
@@ -159,7 +159,7 @@ pub fn encode_features(board: &[i32; BOARD_SQUARE_COUNT]) -> FeatureSet {
                 let relative_target = (target + perspective * 6) % 12;
                 features[count] = SparseFeature {
                     index: (NEURAL_PIECE_FEATURE_COUNT + relative_attacker * 12 + relative_target) as u16,
-                    count: interaction_count,
+                    count: interaction_count
                 };
                 count += 1;
             }
@@ -175,7 +175,7 @@ pub fn encode_features(board: &[i32; BOARD_SQUARE_COUNT]) -> FeatureSet {
 pub fn get_policy_head_indices(
     chess_move: Move,
     board: &[i32; BOARD_SQUARE_COUNT],
-    side: Color,
+    side: Color
 ) -> [usize; 3] {
     let perspective = usize::from(side == Color::BLACK);
     let sign = if perspective == 0 {
@@ -194,12 +194,12 @@ pub fn get_policy_head_indices(
         0
     };
 
-    return [4 + (chess_move.get_origin() as usize ^ square_mask), 68 + (chess_move.get_destination() as usize ^ square_mask), promotion_head,];
+    return [4 + (chess_move.get_origin() as usize ^ square_mask), 68 + (chess_move.get_destination() as usize ^ square_mask), promotion_head];
 }
 
 fn read_integer(
     payload: &[u8],
-    offset: &mut usize,
+    offset: &mut usize
 ) -> EngineResult<u32> {
     let bytes: [u8; 4] = payload.get(*offset..(*offset + 4))
         .and_then(|bytes| bytes.try_into().ok())
@@ -218,7 +218,7 @@ impl NeuralNetwork {
             output_biases: [0; NEURAL_HEAD_COUNT],
             has_trained_value: false,
             has_trained_policy: false,
-            has_trained_outcome: false,
+            has_trained_outcome: false
         };
     }
 
@@ -226,7 +226,7 @@ impl NeuralNetwork {
         &self,
         sums: &mut [i32; NEURAL_HIDDEN_COUNT],
         feature_index: usize,
-        count: i32,
+        count: i32
     ) {
         let offset = feature_index * NEURAL_HIDDEN_COUNT;
 
@@ -237,7 +237,7 @@ impl NeuralNetwork {
 
     pub fn build_accumulator(
         &self,
-        position: &Position,
+        position: &Position
     ) -> NeuralAccumulator {
         let mut accumulator = NeuralAccumulator::default();
 
@@ -254,7 +254,7 @@ impl NeuralNetwork {
                 self.apply_feature(
                     &mut accumulator.sums[perspective],
                     feature.index as usize,
-                    feature.count as i32,
+                    feature.count as i32
                 );
             }
         }
@@ -265,7 +265,7 @@ impl NeuralNetwork {
     pub fn update_accumulator(
         &self,
         previous: &NeuralAccumulator,
-        undo: &UndoState,
+        undo: &UndoState
     ) -> NeuralAccumulator {
         let mut accumulator = *previous;
 
@@ -284,11 +284,11 @@ impl NeuralNetwork {
             while (previous_index < previous_features.len()) || (next_index < next_features.len()) {
                 let previous_feature = previous_features.get(previous_index).copied().unwrap_or(SparseFeature {
                     index: u16::MAX,
-                    count: 0,
+                    count: 0
                 });
                 let next_feature = next_features.get(next_index).copied().unwrap_or(SparseFeature {
                     index: u16::MAX,
-                    count: 0,
+                    count: 0
                 });
                 let feature_index = previous_feature.index.min(next_feature.index);
                 let mut delta = 0;
@@ -307,7 +307,7 @@ impl NeuralNetwork {
                     self.apply_feature(
                         &mut accumulator.sums[perspective],
                         feature_index as usize,
-                        delta,
+                        delta
                     );
                 }
             }
@@ -320,7 +320,7 @@ impl NeuralNetwork {
         &self,
         accumulator: &NeuralAccumulator,
         side: Color,
-        head: usize,
+        head: usize
     ) -> f64 {
         let first_perspective = usize::from(side == Color::BLACK);
         let mut total = self.output_biases[head] as i64
@@ -330,7 +330,7 @@ impl NeuralNetwork {
             let perspective = first_perspective ^ (input / NEURAL_HIDDEN_COUNT);
             let activation = accumulator.sums[perspective][input % NEURAL_HIDDEN_COUNT].clamp(
                 0,
-                NEURAL_QUANTIZATION_SCALE,
+                NEURAL_QUANTIZATION_SCALE
             ) as i64;
             total += activation * activation * self.output_weights[head * NEURAL_INPUT_COUNT + input] as i64;
         }
@@ -342,28 +342,28 @@ impl NeuralNetwork {
         &self,
         accumulator: &NeuralAccumulator,
         side: Color,
-        chess_move: Move,
+        chess_move: Move
     ) -> f64 {
         let indices = get_policy_head_indices(
             chess_move,
             &accumulator.board,
-            side,
+            side
         );
         let mut logit = self.evaluate_head(
             accumulator,
             side,
-            indices[0],
+            indices[0]
         ) + self.evaluate_head(
             accumulator,
             side,
-            indices[1],
+            indices[1]
         );
 
         if indices[2] != 0 {
             logit += self.evaluate_head(
                 accumulator,
                 side,
-                indices[2],
+                indices[2]
             );
         }
 
@@ -378,7 +378,7 @@ impl NeuralNetwork {
         let mut payload = Vec::new();
         payload.extend_from_slice(NEURAL_MAGIC);
 
-        for integer in [NEURAL_FEATURE_COUNT, NEURAL_HIDDEN_COUNT, NEURAL_HEAD_COUNT, NEURAL_QUANTIZATION_SCALE as usize, NEURAL_SCORE_SCALE as usize,] {
+        for integer in [NEURAL_FEATURE_COUNT, NEURAL_HIDDEN_COUNT, NEURAL_HEAD_COUNT, NEURAL_QUANTIZATION_SCALE as usize, NEURAL_SCORE_SCALE as usize] {
             payload.extend_from_slice(&(integer as u32).to_le_bytes());
         }
 
@@ -387,7 +387,7 @@ impl NeuralNetwork {
             | (u32::from(self.has_trained_outcome) << 2);
         payload.extend_from_slice(&flags.to_le_bytes());
 
-        for weights in [&self.feature_weights[..], &self.hidden_biases[..], &self.output_weights[..], &self.output_biases[..],] {
+        for weights in [&self.feature_weights[..], &self.hidden_biases[..], &self.output_weights[..], &self.output_biases[..]] {
             for weight in weights {
                 payload.extend_from_slice(&weight.to_le_bytes());
             }
@@ -398,7 +398,7 @@ impl NeuralNetwork {
 
     pub fn save_network(
         &self,
-        path: &Path,
+        path: &Path
     ) -> EngineResult<()> {
         let mut payload = self.serialize_network();
         let fingerprint = compute_byte_fingerprint(&payload);
@@ -429,10 +429,10 @@ impl NeuralNetwork {
 
         let mut offset = NEURAL_MAGIC.len();
 
-        for expected in [NEURAL_FEATURE_COUNT, NEURAL_HIDDEN_COUNT, NEURAL_HEAD_COUNT, NEURAL_QUANTIZATION_SCALE as usize, NEURAL_SCORE_SCALE as usize,] {
+        for expected in [NEURAL_FEATURE_COUNT, NEURAL_HIDDEN_COUNT, NEURAL_HEAD_COUNT, NEURAL_QUANTIZATION_SCALE as usize, NEURAL_SCORE_SCALE as usize] {
             if read_integer(
                 payload,
-                &mut offset,
+                &mut offset
             )? as usize != expected {
                 return Err(EngineError::create_invalid_input("Failed to load the neural network because its architecture is incompatible."));
             }
@@ -440,7 +440,7 @@ impl NeuralNetwork {
 
         let flags = read_integer(
             payload,
-            &mut offset,
+            &mut offset
         )?;
 
         if flags > 7 {
@@ -452,7 +452,7 @@ impl NeuralNetwork {
         network.has_trained_policy = (flags & 2) != 0;
         network.has_trained_outcome = (flags & 4) != 0;
 
-        for weights in [&mut network.feature_weights[..], &mut network.hidden_biases[..], &mut network.output_weights[..], &mut network.output_biases[..],] {
+        for weights in [&mut network.feature_weights[..], &mut network.hidden_biases[..], &mut network.output_weights[..], &mut network.output_biases[..]] {
             for weight in weights {
                 let bytes: [u8; 2] = payload[offset..(offset + 2)].try_into()
                     .map_err(|_| EngineError::create_invalid_input("Failed to load a neural weight."))?;
@@ -475,7 +475,7 @@ mod tests {
     use crate::chess::position::Position;
     use crate::chess::types::{
         Color,
-        START_FEN,
+        START_FEN
     };
     use super::{
         encode_features,
@@ -487,7 +487,7 @@ mod tests {
         NEURAL_QUANTIZATION_SCALE,
         NEURAL_WEIGHT_LIMIT,
         NeuralAccumulator,
-        NeuralNetwork,
+        NeuralNetwork
     };
 
     fn create_payload(network: &NeuralNetwork) -> Vec<u8> {
@@ -521,8 +521,8 @@ mod tests {
             network.has_trained_outcome = (flags & 4) != 0;
             let loaded = NeuralNetwork::load_network(&create_payload(&network)).unwrap();
             assert_eq!(
-                (loaded.has_trained_value, loaded.has_trained_policy, loaded.has_trained_outcome,),
-                (network.has_trained_value, network.has_trained_policy, network.has_trained_outcome,),
+                (loaded.has_trained_value, loaded.has_trained_policy, loaded.has_trained_outcome),
+                (network.has_trained_value, network.has_trained_policy, network.has_trained_outcome)
             );
         }
 
@@ -535,7 +535,7 @@ mod tests {
 
     #[test]
     fn test_binary_rejects_oversized_weights_even_with_valid_checksums() {
-        for weight in [i16::MIN, -(NEURAL_WEIGHT_LIMIT as i16) - 1, NEURAL_WEIGHT_LIMIT as i16 + 1, i16::MAX,] {
+        for weight in [i16::MIN, -(NEURAL_WEIGHT_LIMIT as i16) - 1, NEURAL_WEIGHT_LIMIT as i16 + 1, i16::MAX] {
             let mut network = NeuralNetwork::create_zero_network();
             network.feature_weights[0] = weight;
             assert!(NeuralNetwork::load_network(&create_payload(&network)).err().unwrap().to_string().contains("weight"));
@@ -546,7 +546,7 @@ mod tests {
     fn test_binary_rejects_truncated_appended_and_wrong_magic_payloads() {
         let payload = create_payload(&NeuralNetwork::create_zero_network());
 
-        for length in [0, 15, 16, 39, 40, payload.len() - 1,] {
+        for length in [0, 15, 16, 39, 40, payload.len() - 1] {
             assert!(NeuralNetwork::load_network(&payload[..length]).is_err());
         }
 
@@ -575,17 +575,17 @@ mod tests {
             network.evaluate_head(
                 &accumulator,
                 Color::WHITE,
-                0,
+                0
             ),
-            6.25,
+            6.25
         );
         assert_eq!(
             network.evaluate_head(
                 &accumulator,
                 Color::BLACK,
-                0,
+                0
             ),
-            5.0,
+            5.0
         );
     }
 
@@ -602,9 +602,9 @@ mod tests {
                 network.evaluate_head(
                     &accumulator,
                     Color::WHITE,
-                    head,
+                    head
                 ),
-                head as f64 / 128.0,
+                head as f64 / 128.0
             );
         }
     }
@@ -614,15 +614,15 @@ mod tests {
         let mut position = Position::parse_fen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1").unwrap();
         let accumulator = NeuralNetwork::create_zero_network().build_accumulator(&position);
 
-        for (move_name, expected_head) in [("a7a8n", 132,), ("a7a8b", 133,), ("a7a8r", 134,), ("a7a8q", 135,),] {
+        for (move_name, expected_head) in [("a7a8n", 132), ("a7a8b", 133), ("a7a8r", 134), ("a7a8q", 135)] {
             let indices = get_policy_head_indices(
                 position.find_legal_move(move_name).unwrap(),
                 &accumulator.board,
-                Color::WHITE,
+                Color::WHITE
             );
             assert_eq!(
                 indices[2],
-                expected_head,
+                expected_head
             );
             assert!(indices.iter().all(|&index| index < NEURAL_HEAD_COUNT));
         }

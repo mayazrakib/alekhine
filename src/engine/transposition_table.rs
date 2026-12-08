@@ -4,7 +4,7 @@ use crate::chess::types::{
     EngineError,
     EngineResult,
     MATE_THRESHOLD,
-    Move,
+    Move
 };
 
 #[derive(
@@ -12,19 +12,19 @@ use crate::chess::types::{
     Copy,
     Debug,
     Eq,
-    PartialEq,
+    PartialEq
 )]
 #[allow(non_camel_case_types)]
 pub enum BoundType {
     EXACT,
     LOWER,
-    UPPER,
+    UPPER
 }
 
 #[derive(
     Clone,
     Copy,
-    Debug,
+    Debug
 )]
 pub struct TranspositionEntry {
     pub key: u64,
@@ -32,7 +32,7 @@ pub struct TranspositionEntry {
     pub score: i16,
     pub depth_plies: i16,
     pub bound: BoundType,
-    pub generation: u8,
+    pub generation: u8
 }
 
 impl Default for TranspositionEntry {
@@ -43,21 +43,21 @@ impl Default for TranspositionEntry {
             score: 0,
             depth_plies: -1,
             bound: BoundType::UPPER,
-            generation: 0,
+            generation: 0
         };
     }
 }
 
 pub struct TranspositionTable {
     entries: Vec<TranspositionEntry>,
-    generation: u8,
+    generation: u8
 }
 
 impl TranspositionTable {
     pub fn create_table(size_mib: usize) -> EngineResult<Self> {
         let mut table = Self {
             entries: Vec::new(),
-            generation: 0,
+            generation: 0
         };
         table.resize_table(size_mib)?;
 
@@ -66,7 +66,7 @@ impl TranspositionTable {
 
     pub fn resize_table(
         &mut self,
-        size_mib: usize,
+        size_mib: usize
     ) -> EngineResult<()> {
         if !(1..=512).contains(&size_mib) {
             return Err(EngineError::create_invalid_input("Failed to resize the hash table because its size must be between 1 and 512 MiB."));
@@ -78,7 +78,7 @@ impl TranspositionTable {
             .map_err(|_| EngineError::create_invalid_input("Failed to allocate the hash table."))?;
         replacement.resize(
             entry_count,
-            TranspositionEntry::default(),
+            TranspositionEntry::default()
         );
         self.entries = replacement;
         self.generation = 0;
@@ -97,7 +97,7 @@ impl TranspositionTable {
 
     pub fn probe_position(
         &self,
-        key: u64,
+        key: u64
     ) -> Option<TranspositionEntry> {
         let entry = self.entries[(key % self.entries.len() as u64) as usize];
 
@@ -115,7 +115,7 @@ impl TranspositionTable {
         mut score: i32,
         depth_plies: i32,
         bound: BoundType,
-        ply: usize,
+        ply: usize
     ) {
         let index = (key % self.entries.len() as u64) as usize;
         let entry = &mut self.entries[index];
@@ -136,13 +136,13 @@ impl TranspositionTable {
             score: score as i16,
             depth_plies: depth_plies as i16,
             bound,
-            generation: self.generation,
+            generation: self.generation
         };
     }
 
     pub fn decode_score(
         stored_score: i32,
-        ply: usize,
+        ply: usize
     ) -> i32 {
         if stored_score >= MATE_THRESHOLD {
             return stored_score - ply as i32;
@@ -168,11 +168,11 @@ impl TranspositionTable {
 mod tests {
     use crate::chess::types::{
         MATE_SCORE,
-        Move,
+        Move
     };
     use super::{
         BoundType,
-        TranspositionTable,
+        TranspositionTable
     };
 
     #[test]
@@ -186,7 +186,7 @@ mod tests {
             80,
             8,
             BoundType::EXACT,
-            0,
+            0
         );
         table.store_position(
             colliding_key,
@@ -194,7 +194,7 @@ mod tests {
             -20,
             2,
             BoundType::UPPER,
-            0,
+            0
         );
         assert!(table.probe_position(first_key).is_some());
         assert!(table.probe_position(colliding_key).is_none());
@@ -205,12 +205,12 @@ mod tests {
             -20,
             2,
             BoundType::UPPER,
-            0,
+            0
         );
         assert!(table.probe_position(first_key).is_none());
         assert_eq!(
             table.probe_position(colliding_key).unwrap().score,
-            -20,
+            -20
         );
     }
 
@@ -223,14 +223,14 @@ mod tests {
             42,
             3,
             BoundType::LOWER,
-            0,
+            0
         );
 
-        for size_mib in [0, 513, usize::MAX,] {
+        for size_mib in [0, 513, usize::MAX] {
             assert!(table.resize_table(size_mib).is_err());
             assert_eq!(
                 table.probe_position(0).unwrap().score,
-                42,
+                42
             );
         }
 
@@ -238,7 +238,7 @@ mod tests {
         assert!(table.probe_position(0).is_none());
         assert_eq!(
             table.get_hashfull_per_mille(),
-            0,
+            0
         );
     }
 
@@ -253,18 +253,18 @@ mod tests {
                 0,
                 1,
                 BoundType::EXACT,
-                0,
+                0
             );
         }
 
         assert_eq!(
             table.get_hashfull_per_mille(),
-            1000,
+            1000
         );
         table.start_generation();
         assert_eq!(
             table.get_hashfull_per_mille(),
-            0,
+            0
         );
 
         for _ in 0..255 {
@@ -276,7 +276,7 @@ mod tests {
         assert!(table.probe_position(1).is_none());
         assert_eq!(
             table.get_hashfull_per_mille(),
-            0,
+            0
         );
     }
 
@@ -284,21 +284,21 @@ mod tests {
     fn test_mate_scores_rebase_at_different_search_plies() {
         let mut table = TranspositionTable::create_table(1).unwrap();
 
-        for (key, score, expected) in [(1, MATE_SCORE - 10, MATE_SCORE - 7,), (2, -MATE_SCORE + 10, -MATE_SCORE + 7,), (3, 320, 320,),] {
+        for (key, score, expected) in [(1, MATE_SCORE - 10, MATE_SCORE - 7), (2, -MATE_SCORE + 10, -MATE_SCORE + 7), (3, 320, 320)] {
             table.store_position(
                 key,
                 Move::default(),
                 score,
                 4,
                 BoundType::EXACT,
-                5,
+                5
             );
             assert_eq!(
                 TranspositionTable::decode_score(
                     table.probe_position(key).unwrap().score as i32,
-                    2,
+                    2
                 ),
-                expected,
+                expected
             );
         }
     }
