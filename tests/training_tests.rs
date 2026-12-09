@@ -119,8 +119,14 @@ fn test_training_is_reproducible_and_exports_loadable_artifacts() {
 
     assert!(score.abs() < alekhine::chess::types::MATE_THRESHOLD);
     let manifest = fs::read_to_string(fixture.output_path.with_extension("training.json")).unwrap();
-    assert!(manifest.contains(&format!("\"network_fingerprint\": {}", first.network_fingerprint)));
-    assert!(manifest.contains(&format!("\"dataset_fnv_fingerprint\": {}", first.dataset_fingerprint)));
+    assert!(manifest.contains(&format!(
+        "\"network_fingerprint\": {}",
+        first.network_fingerprint
+    )));
+    assert!(manifest.contains(&format!(
+        "\"dataset_fnv_fingerprint\": {}",
+        first.dataset_fingerprint
+    )));
 }
 
 #[test]
