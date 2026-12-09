@@ -247,7 +247,13 @@ mod tests {
                 *piece = position.get_piece(square as i32);
             }
 
-            for (color, sign) in [(Color::WHITE, 1), (Color::BLACK, -1)] {
+            for (color, sign) in [(
+                Color::WHITE,
+                1
+            ), (
+                Color::BLACK,
+                -1
+            )] {
                 for target in 0..BOARD_SQUARE_COUNT {
                     let has_attack = board.iter().enumerate().any(|(origin, &piece)| {
                         return (piece.signum() == sign) && can_attack_square(

@@ -809,7 +809,19 @@ mod tests {
     fn test_outcome_head_matches_softmax_and_remains_finite_at_extreme_logits() {
         let position = Position::parse_fen(START_FEN).unwrap();
 
-        for (biases, expected) in [([256, 0, 0], (1.0f64.exp() - 1.0) / (1.0f64.exp() + 2.0)), ([0, 256, 0], 0.0), ([0, 0, 256], (1.0 - 1.0f64.exp()) / (1.0f64.exp() + 2.0)), ([4096, 4096, 4096], 0.0)] {
+        for (biases, expected) in [(
+            [256, 0, 0],
+            (1.0f64.exp() - 1.0) / (1.0f64.exp() + 2.0)
+        ), (
+            [0, 256, 0],
+            0.0
+        ), (
+            [0, 0, 256],
+            (1.0 - 1.0f64.exp()) / (1.0f64.exp() + 2.0)
+        ), (
+            [4096, 4096, 4096],
+            0.0
+        )] {
             let mut neural = NeuralNetwork::create_zero_network();
             neural.has_trained_outcome = true;
             neural.output_biases[1..4].copy_from_slice(&biases);

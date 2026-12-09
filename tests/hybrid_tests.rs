@@ -302,11 +302,31 @@ fn test_null_move_restores_history_hashes_and_en_passant() {
 #[test]
 fn test_static_exchanges_include_pins_promotions_and_en_passant() {
     for (fen, move_name, expected_score) in [
-        ("4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1", "d1d5", 100),
-        ("3rk3/8/8/3p4/8/8/8/3QK3 w - - 0 1", "d1d5", -800),
-        ("4k3/4r3/3p4/8/8/8/8/3QR1K1 w - - 0 1", "d1d6", 100),
-        ("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8q", 800),
-        ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6", 100)
+        (
+            "4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1",
+            "d1d5",
+            100
+        ),
+        (
+            "3rk3/8/8/3p4/8/8/8/3QK3 w - - 0 1",
+            "d1d5",
+            -800
+        ),
+        (
+            "4k3/4r3/3p4/8/8/8/8/3QR1K1 w - - 0 1",
+            "d1d6",
+            100
+        ),
+        (
+            "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",
+            "a7a8q",
+            800
+        ),
+        (
+            "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+            "e5d6",
+            100
+        )
     ] {
         let mut position = Position::parse_fen(fen).unwrap();
         let chess_move = position.find_legal_move(move_name).unwrap();

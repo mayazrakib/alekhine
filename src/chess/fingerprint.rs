@@ -30,7 +30,16 @@ mod tests {
 
     #[test]
     fn test_fingerprint_matches_known_fnv_vectors() {
-        for (bytes, expected) in [(&b""[..], 0xcbf29ce484222325u64), (&b"a"[..], 0xaf63dc4c8601ec8c), (&b"foobar"[..], 0x85944171f73967e8)] {
+        for (bytes, expected) in [(
+            &b""[..],
+            0xcbf29ce484222325u64
+        ), (
+            &b"a"[..],
+            0xaf63dc4c8601ec8c
+        ), (
+            &b"foobar"[..],
+            0x85944171f73967e8
+        )] {
             assert_eq!(
                 compute_byte_fingerprint(bytes),
                 expected

@@ -138,7 +138,10 @@ where
         checksum = checksum.wrapping_mul(CHECKSUM_MULTIPLIER) ^ black_box(operation(index)?);
     }
 
-    return Ok((started_at.elapsed().as_nanos(), checksum));
+    return Ok((
+        started_at.elapsed().as_nanos(),
+        checksum
+    ));
 }
 
 fn write_sample(
@@ -267,7 +270,13 @@ fn run_microbenchmarks(
         |index| Ok(black_box(positions[index as usize % position_count].get_fen()).len() as u64)
     )?;
 
-    for (name, is_tactical) in [("legal_moves", false), ("tactical_moves", true)] {
+    for (name, is_tactical) in [(
+        "legal_moves",
+        false
+    ), (
+        "tactical_moves",
+        true
+    )] {
         run_case(
             name,
             model,
@@ -387,7 +396,16 @@ fn run_microbenchmarks(
         }
     )?;
 
-    for (slot, expected_count) in [(0, 8902), (4, 97862), (5, 2812)] {
+    for (slot, expected_count) in [(
+        0,
+        8902
+    ), (
+        4,
+        97862
+    ), (
+        5,
+        2812
+    )] {
         let actual_count = count_perft(
             &mut positions[slot],
             3
@@ -621,7 +639,10 @@ fn run_benchmarks() -> BenchmarkResult<()> {
     let mut networks = vec![("bootstrap", Network::create_network())];
 
     if let Some(path) = &options.network_path {
-        networks.push(("nnue", Network::load_network(Path::new(path))?));
+        networks.push((
+            "nnue",
+            Network::load_network(Path::new(path))?
+        ));
     }
 
     for (model, network) in networks {

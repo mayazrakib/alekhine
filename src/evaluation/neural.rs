@@ -627,7 +627,19 @@ mod tests {
         let mut position = Position::parse_fen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1").unwrap();
         let accumulator = NeuralNetwork::create_zero_network().build_accumulator(&position);
 
-        for (move_name, expected_head) in [("a7a8n", 132), ("a7a8b", 133), ("a7a8r", 134), ("a7a8q", 135)] {
+        for (move_name, expected_head) in [(
+            "a7a8n",
+            132
+        ), (
+            "a7a8b",
+            133
+        ), (
+            "a7a8r",
+            134
+        ), (
+            "a7a8q",
+            135
+        )] {
             let indices = get_policy_head_indices(
                 position.find_legal_move(move_name).unwrap(),
                 &accumulator.board,

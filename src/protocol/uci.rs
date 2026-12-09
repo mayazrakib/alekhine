@@ -147,7 +147,10 @@ impl<
             options: SearchOptions::default(),
             active_time_budget: TimeBudget::default(),
             move_overhead_milliseconds: 20,
-            completion: Arc::new((Mutex::new(()), Condvar::new())),
+            completion: Arc::new((
+                Mutex::new(()),
+                Condvar::new()
+            )),
             worker: None
         });
     }

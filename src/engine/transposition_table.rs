@@ -286,7 +286,19 @@ mod tests {
     fn test_mate_scores_rebase_at_different_search_plies() {
         let mut table = TranspositionTable::create_table(1).unwrap();
 
-        for (key, score, expected) in [(1, MATE_SCORE - 10, MATE_SCORE - 7), (2, -MATE_SCORE + 10, -MATE_SCORE + 7), (3, 320, 320)] {
+        for (key, score, expected) in [(
+            1,
+            MATE_SCORE - 10,
+            MATE_SCORE - 7
+        ), (
+            2,
+            -MATE_SCORE + 10,
+            -MATE_SCORE + 7
+        ), (
+            3,
+            320,
+            320
+        )] {
             table.store_position(
                 key,
                 Move::default(),

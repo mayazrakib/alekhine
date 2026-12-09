@@ -1422,7 +1422,13 @@ mod tests {
     fn test_search_control_resets_stop_and_defers_ponder_and_infinite_clocks() {
         let control = SearchControl::default();
 
-        for (is_pondering, is_infinite) in [(true, false), (false, true)] {
+        for (is_pondering, is_infinite) in [(
+            true,
+            false
+        ), (
+            false,
+            true
+        )] {
             control.should_stop.store(
                 true,
                 Ordering::SeqCst

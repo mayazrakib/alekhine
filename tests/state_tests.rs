@@ -19,10 +19,34 @@ use alekhine::evaluation::network::Network;
 #[test]
 fn test_castling_moves_relocate_both_pieces_and_restore_all_state() {
     for (side, move_name, expected_placement, expected_rights, expected_fullmove) in [
-        ("w", "e1g1", "r3k2r/8/8/8/8/8/8/R4RK1", "kq", "1"),
-        ("w", "e1c1", "r3k2r/8/8/8/8/8/8/2KR3R", "kq", "1"),
-        ("b", "e8g8", "r4rk1/8/8/8/8/8/8/R3K2R", "KQ", "2"),
-        ("b", "e8c8", "2kr3r/8/8/8/8/8/8/R3K2R", "KQ", "2")
+        (
+            "w",
+            "e1g1",
+            "r3k2r/8/8/8/8/8/8/R4RK1",
+            "kq",
+            "1"
+        ),
+        (
+            "w",
+            "e1c1",
+            "r3k2r/8/8/8/8/8/8/2KR3R",
+            "kq",
+            "1"
+        ),
+        (
+            "b",
+            "e8g8",
+            "r4rk1/8/8/8/8/8/8/R3K2R",
+            "KQ",
+            "2"
+        ),
+        (
+            "b",
+            "e8c8",
+            "2kr3r/8/8/8/8/8/8/R3K2R",
+            "KQ",
+            "2"
+        )
     ] {
         let original_fen = format!("r3k2r/8/8/8/8/8/8/R3K2R {side} KQkq - 0 1");
         let mut position = Position::parse_fen(&original_fen).unwrap();
@@ -59,7 +83,23 @@ fn test_castling_moves_relocate_both_pieces_and_restore_all_state() {
 
 #[test]
 fn test_rook_moves_and_corner_captures_update_both_castling_rights() {
-    for (side, move_name, expected_rights) in [("w", "h1h8", "Qq"), ("w", "a1a8", "Kk"), ("b", "h8h1", "Qq"), ("b", "a8a1", "Kk")] {
+    for (side, move_name, expected_rights) in [(
+        "w",
+        "h1h8",
+        "Qq"
+    ), (
+        "w",
+        "a1a8",
+        "Kk"
+    ), (
+        "b",
+        "h8h1",
+        "Qq"
+    ), (
+        "b",
+        "a8a1",
+        "Kk"
+    )] {
         let mut position = Position::parse_fen(&format!("r3k2r/8/8/8/8/8/8/R3K2R {side} KQkq - 0 1")).unwrap();
         let chess_move = position.find_legal_move(move_name).unwrap();
         position.make_move(chess_move).unwrap();
@@ -78,7 +118,27 @@ fn test_rook_moves_and_corner_captures_update_both_castling_rights() {
 fn test_move_counters_reset_on_pawns_and_captures() {
     let mut position = Position::parse_fen(START_FEN).unwrap();
 
-    for (move_name, expected_halfmoves, expected_fullmove) in [("g1f3", 1, "1"), ("g8f6", 2, "2"), ("e2e4", 0, "2"), ("d7d5", 0, "3"), ("e4d5", 0, "3")] {
+    for (move_name, expected_halfmoves, expected_fullmove) in [(
+        "g1f3",
+        1,
+        "1"
+    ), (
+        "g8f6",
+        2,
+        "2"
+    ), (
+        "e2e4",
+        0,
+        "2"
+    ), (
+        "d7d5",
+        0,
+        "3"
+    ), (
+        "e4d5",
+        0,
+        "3"
+    )] {
         let chess_move = position.find_legal_move(move_name).unwrap();
         position.make_move(chess_move).unwrap();
         assert_eq!(
@@ -95,9 +155,18 @@ fn test_move_counters_reset_on_pawns_and_captures() {
 #[test]
 fn test_en_passant_hash_only_changes_for_legal_captures() {
     for (placement, has_legal_capture) in [
-        ("4k3/8/8/3p4/8/8/8/R3K3", false),
-        ("4k3/8/8/3pP3/8/8/8/R3K3", true),
-        ("k3r3/8/8/3pP3/8/8/8/4K3", false)
+        (
+            "4k3/8/8/3p4/8/8/8/R3K3",
+            false
+        ),
+        (
+            "4k3/8/8/3pP3/8/8/8/R3K3",
+            true
+        ),
+        (
+            "k3r3/8/8/3pP3/8/8/8/4K3",
+            false
+        )
     ] {
         let with_target = Position::parse_fen(&format!("{placement} w - d6 0 1")).unwrap();
         let without_target = Position::parse_fen(&format!("{placement} w - - 0 1")).unwrap();
@@ -182,13 +251,21 @@ fn test_random_move_stacks_unwind_to_every_prior_state() {
 
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
         let chess_move = moves.moves[(seed % moves.count as u64) as usize];
-        let previous_state = (position.get_fen(), position.get_key(), position.get_search_key(), accumulator);
+        let previous_state = (
+            position.get_fen(),
+            position.get_key(),
+            position.get_search_key(),
+            accumulator
+        );
         let undo = position.make_move(chess_move).unwrap();
         accumulator = network.update_accumulator(
             &accumulator,
             &undo
         );
-        history.push((undo, previous_state));
+        history.push((
+            undo,
+            previous_state
+        ));
         assert!(position.has_valid_state());
     }
 
