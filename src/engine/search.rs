@@ -695,6 +695,7 @@ impl<'a> Search<'a> {
 
         if self.options.is_selective_search_enabled && !has_excluded_move && !is_in_check
             && (depth_plies >= 6) && (self.extension_counts[ply] < MAXIMUM_EXTENSION_COUNT) {
+
             if let Some(entry) = cached {
                 let cached_score = TranspositionTable::decode_score(
                     entry.score as i32,
