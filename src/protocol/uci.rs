@@ -41,7 +41,10 @@ use crate::protocol::commands::{
 
 const MAXIMUM_COMMAND_BYTES: usize = 65536;
 const SEARCH_STACK_BYTES: usize = 4 * 1024 * 1024;
-type CompletionSignal = (Mutex<()>, Condvar);
+type CompletionSignal = (
+    Mutex<()>,
+    Condvar
+);
 
 fn write_line<O: Write>(
     output: &Mutex<O>,
