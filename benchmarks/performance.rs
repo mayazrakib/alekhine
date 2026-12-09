@@ -507,7 +507,11 @@ fn run_search_benchmarks(
                         let elapsed_nanoseconds = started_at.elapsed().as_nanos();
                         assert!(legal_moves.moves[..legal_moves.count].contains(&search_result.best_move));
                         assert!((limits.node_count == 0) || (search_result.node_count <= limits.node_count));
-                        let phase = if sample_index == 0 { "first pass" } else { "measured" };
+                        let phase = if sample_index == 0 {
+                            "first pass"
+                        } else {
+                            "measured"
+                        };
                         let best_move = search_result.best_move.get_uci();
                         let node_count = search_result.node_count;
                         let depth_plies = search_result.completed_depth_plies;

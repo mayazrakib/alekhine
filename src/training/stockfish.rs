@@ -199,7 +199,11 @@ fn compute_loss_gradient(
         &mut gradients.layers[2]
     );
     let second_gradients: Vec<f64> = final_gradients.iter().zip(&forward.second_outputs).map(|(&gradient, &activation)| {
-        return if (activation > 0.0) && (activation < 1.0) { gradient } else { 0.0 };
+        return if (activation > 0.0) && (activation < 1.0) {
+            gradient
+        } else {
+            0.0
+        };
     }).collect();
     let activation_gradients = add_layer_gradients(
         &stack.layers[1],
@@ -494,7 +498,11 @@ pub fn fine_tune_stockfish(
             changed_parameter_count += original.weights.iter().zip(&selected.weights).filter(|(original, selected)| original != selected).count();
 
             if has_training_records {
-                let input_count = if layer_index == 1 { DENSE_SECOND_INPUT_COUNT } else { original.input_count };
+                let input_count = if layer_index == 1 {
+                    DENSE_SECOND_INPUT_COUNT
+                } else {
+                    original.input_count
+                };
                 trainable_parameter_count += original.biases.len() * (input_count + 1);
             }
         }
@@ -517,7 +525,11 @@ pub fn fine_tune_stockfish(
     let network_fingerprint = best_network.get_fingerprint();
     best_network.save_network(output_path)?;
     let mut manifest = OpenOptions::new().write(true).create_new(true).open(manifest_path)?;
-    let architecture = if source.get_hidden_width() == 1024 { "stockfish 18 big" } else { "stockfish 18 small" };
+    let architecture = if source.get_hidden_width() == 1024 {
+        "stockfish 18 big"
+    } else {
+        "stockfish 18 small"
+    };
     writeln!(
         manifest,
         "{{\n    \"architecture\":\"{architecture}\",\n    \"training_backend\":\"rust cpu\",\n    \"optimizer\":\"adamw\",\n    \"source_fingerprint\":{source_fingerprint},\n    \"network_fingerprint\":{network_fingerprint},\n    \"dataset_fingerprint\":{},\n    \"is_feature_transformer_frozen\":true,\n    \"are_psqt_weights_frozen\":true,\n    \"are_policy_targets_used\":false,\n    \"training_record_count\":{},\n    \"validation_record_count\":{},\n    \"duplicate_record_count\":{},\n    \"epoch_count\":{},\n    \"best_epoch\":{best_epoch},\n    \"batch_size\":{},\n    \"learning_rate\":{},\n    \"seed\":{},\n    \"trainable_parameter_count\":{trainable_parameter_count},\n    \"changed_parameter_count\":{changed_parameter_count},\n    \"initial_validation_loss\":{initial_validation_loss},\n    \"best_validation_loss\":{best_validation_loss},\n    \"maximum_sampled_quantization_error_centipawns\":{maximum_quantization_error_centipawns}\n}}",
@@ -566,7 +578,11 @@ mod tests {
         let dense_stack = DenseStack {
             layers: [
                 DenseLayer {
-                    biases: (0..16).map(|index| if index % 2 == 0 { -2000 } else { 3000 }).collect(),
+                    biases: (0..16).map(|index| if index % 2 == 0 {
+                        -2000
+                    } else {
+                        3000
+                    }).collect(),
                     weights: vec![3; 16 * 4],
                     input_count: 4
                 },
@@ -621,7 +637,11 @@ mod tests {
 
         for layer in 0..3 {
             for is_bias in [true, false] {
-                let indices = if is_bias { vec![0, stack.layers[layer].biases.len() - 1] } else { vec![0, stack.layers[layer].weights.len() - 1] };
+                let indices = if is_bias {
+                    vec![0, stack.layers[layer].biases.len() - 1]
+                } else {
+                    vec![0, stack.layers[layer].weights.len() - 1]
+                };
 
                 for index in indices {
                     let mut positive = stack.clone();

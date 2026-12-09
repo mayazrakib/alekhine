@@ -262,7 +262,11 @@ fn build_threat_geometry() -> ThreatGeometry {
 
     for piece_index in 0..12 {
         let piece_type = piece_index % 6 + 1;
-        let sign = if piece_index < 6 { 1 } else { -1 };
+        let sign = if piece_index < 6 {
+            1
+        } else {
+            -1
+        };
         geometry.piece_offsets[piece_index] = total_feature_count;
 
         for origin in 0..BOARD_SQUARE_COUNT {
@@ -302,7 +306,11 @@ fn get_king_square(
     board: &[i32; BOARD_SQUARE_COUNT],
     perspective: usize
 ) -> usize {
-    let king = if perspective == 0 { 6 } else { -6 };
+    let king = if perspective == 0 {
+        6
+    } else {
+        -6
+    };
 
     return board.iter().position(|&piece| piece == king).expect("A validated position must contain both kings.");
 }
@@ -316,7 +324,11 @@ fn encode_piece_features(
         perspective
     );
     let rank_orientation = perspective * 56;
-    let file_orientation = if king_square % 8 < 4 { 7 } else { 0 };
+    let file_orientation = if king_square % 8 < 4 {
+        7
+    } else {
+        0
+    };
     let oriented_king = king_square ^ rank_orientation;
     let king_bucket = (7 - oriented_king / 8) * 4 + (oriented_king % 8).min(7 - oriented_king % 8);
 
@@ -327,7 +339,11 @@ fn encode_piece_features(
 
         let piece_type = piece.unsigned_abs() as usize;
         let is_enemy = (piece < 0) != (perspective == 1);
-        let piece_channel = if piece_type == 6 { 10 } else { (piece_type - 1) * 2 + usize::from(is_enemy) };
+        let piece_channel = if piece_type == 6 {
+            10
+        } else {
+            (piece_type - 1) * 2 + usize::from(is_enemy)
+        };
 
         return Some(king_bucket * PIECE_BUCKET_WIDTH + piece_channel * BOARD_SQUARE_COUNT + (square ^ rank_orientation ^ file_orientation));
     }).collect();
@@ -342,7 +358,11 @@ fn encode_threat_features(
         board,
         perspective
     );
-    let orientation = perspective * 56 + if king_square % 8 >= 4 { 7 } else { 0 };
+    let orientation = perspective * 56 + if king_square % 8 >= 4 {
+        7
+    } else {
+        0
+    };
     let mut features = Vec::new();
 
     for (origin, &attacker) in board.iter().enumerate() {
@@ -449,7 +469,11 @@ impl StockfishNetwork {
 
         cursor.read_bytes(description_length)?;
         let is_big = hidden_width == MAXIMUM_HIDDEN_WIDTH;
-        let transformer_hash = if is_big { BIG_TRANSFORMER_HASH } else { SMALL_TRANSFORMER_HASH };
+        let transformer_hash = if is_big {
+            BIG_TRANSFORMER_HASH
+        } else {
+            SMALL_TRANSFORMER_HASH
+        };
 
         if cursor.read_unsigned()? != transformer_hash {
             return Err(create_format_error());
@@ -468,7 +492,11 @@ impl StockfishNetwork {
             PIECE_FEATURE_COUNT * hidden_width,
             3
         )?;
-        let psqt_count = (PIECE_FEATURE_COUNT + if is_big { THREAT_FEATURE_COUNT } else { 0 }) * STOCKFISH_BUCKET_COUNT;
+        let psqt_count = (PIECE_FEATURE_COUNT + if is_big {
+            THREAT_FEATURE_COUNT
+        } else {
+            0
+        }) * STOCKFISH_BUCKET_COUNT;
         let psqt_weights = cursor.read_compressed::<i32>(
             psqt_count,
             5
@@ -482,7 +510,11 @@ impl StockfishNetwork {
         let mut stacks = Vec::new();
 
         for _ in 0..STOCKFISH_BUCKET_COUNT {
-            if cursor.read_unsigned()? != if is_big { BIG_STACK_HASH } else { SMALL_STACK_HASH } {
+            if cursor.read_unsigned()? != if is_big {
+                BIG_STACK_HASH
+            } else {
+                SMALL_STACK_HASH
+            } {
                 return Err(create_format_error());
             }
 
@@ -538,7 +570,11 @@ impl StockfishNetwork {
 
     fn encode_dense_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::new();
-        let stack_hash = if self.hidden_width == MAXIMUM_HIDDEN_WIDTH { BIG_STACK_HASH } else { SMALL_STACK_HASH };
+        let stack_hash = if self.hidden_width == MAXIMUM_HIDDEN_WIDTH {
+            BIG_STACK_HASH
+        } else {
+            SMALL_STACK_HASH
+        };
 
         for stack in &self.stacks {
             bytes.extend_from_slice(&stack_hash.to_le_bytes());
@@ -597,7 +633,11 @@ impl StockfishNetwork {
                     *activation = activation.wrapping_add(weight);
                 }
 
-                let psqt_feature = feature + if is_big { THREAT_FEATURE_COUNT } else { 0 };
+                let psqt_feature = feature + if is_big {
+                    THREAT_FEATURE_COUNT
+                } else {
+                    0
+                };
 
                 for (bucket, sum) in psqt_sums[perspective].iter_mut().enumerate() {
                     *sum += i64::from(self.transformer.psqt_weights[psqt_feature * STOCKFISH_BUCKET_COUNT + bucket]);
@@ -628,7 +668,11 @@ impl StockfishNetwork {
 
         let moving_side = usize::from(side == Color::BLACK);
         let mut inputs = Vec::with_capacity(self.hidden_width);
-        let activation_limit = if is_big { 255 } else { 254 };
+        let activation_limit = if is_big {
+            255
+        } else {
+            254
+        };
 
         for perspective in [moving_side, moving_side ^ 1] {
             for channel in 0..self.hidden_width / 2 {

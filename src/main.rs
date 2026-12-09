@@ -129,7 +129,11 @@ fn run_engine() -> EngineResult<ExitCode> {
         println!("Counted {node_count} leaf nodes in {elapsed_milliseconds} milliseconds.");
     } else if (command == "inspect_stockfish_network") && ((arguments.len() == 2) || (arguments.len() == 3)) {
         let network = StockfishNetwork::load_network(Path::new(&arguments[1]))?;
-        let position = Position::parse_fen(if arguments.len() == 3 { &arguments[2] } else { START_FEN })?;
+        let position = Position::parse_fen(if arguments.len() == 3 {
+            &arguments[2]
+        } else {
+            START_FEN
+        })?;
         let board = std::array::from_fn(|square| position.get_piece(square as i32));
         let features = network.build_features(
             &board,
@@ -148,7 +152,11 @@ fn run_engine() -> EngineResult<ExitCode> {
                 &features,
                 bucket_index
             );
-            let separator = if bucket_index + 1 == STOCKFISH_BUCKET_COUNT { "" } else { "," };
+            let separator = if bucket_index + 1 == STOCKFISH_BUCKET_COUNT {
+                ""
+            } else {
+                ","
+            };
             println!(
                 "{{\"bucket_index\":{bucket_index},\"psqt_score\":{},\"positional_score\":{},\"centipawn_score\":{}}}{separator}",
                 evaluation.psqt_score,
@@ -162,7 +170,11 @@ fn run_engine() -> EngineResult<ExitCode> {
         || ((command == "fine_tune_stockfish") && (arguments.len() >= 4)) {
         let is_stockfish_training = command == "fine_tune_stockfish";
         let mut options = TrainingOptions::default();
-        let mut index = if is_stockfish_training { 4 } else { 3 };
+        let mut index = if is_stockfish_training {
+            4
+        } else {
+            3
+        };
 
         if is_stockfish_training {
             options.learning_rate = 0.0001;
