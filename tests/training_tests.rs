@@ -248,7 +248,10 @@ fn test_training_rejects_record_budget_overflow_before_export() {
 fn test_training_rejects_empty_oversized_and_non_utf8_datasets() {
     let fixture = TrainingFixture::create_fixture();
 
-    for bytes in [Vec::new(), vec![b'x'; 8193], vec![0xff, b'\n']] {
+    for bytes in [Vec::new(), vec![b'x'; 8193], vec![
+        0xff,
+        b'\n'
+    ]] {
         fs::write(
             &fixture.dataset_path,
             bytes

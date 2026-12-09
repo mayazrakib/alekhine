@@ -820,8 +820,16 @@ mod tests {
     #[test]
     fn test_dense_affine_uses_signed_weights_and_wide_accumulation() {
         let layer = DenseLayer {
-            biases: vec![-100, 100],
-            weights: vec![-128, 127, 127, -128],
+            biases: vec![
+                -100,
+                100
+            ],
+            weights: vec![
+                -128,
+                127,
+                127,
+                -128
+            ],
             input_count: 2
         };
         assert_eq!(

@@ -605,7 +605,12 @@ mod tests {
     fn create_record() -> CachedRecord {
         return CachedRecord {
             features: StockfishFeatures {
-                inputs: vec![30, 50, 70, 90],
+                inputs: vec![
+                    30,
+                    50,
+                    70,
+                    90
+                ],
                 psqt_scores: [20; STOCKFISH_BUCKET_COUNT],
                 bucket_index: 0,
                 centipawn_scale: 0.26
@@ -638,9 +643,15 @@ mod tests {
         for layer in 0..3 {
             for is_bias in [true, false] {
                 let indices = if is_bias {
-                    vec![0, stack.layers[layer].biases.len() - 1]
+                    vec![
+                        0,
+                        stack.layers[layer].biases.len() - 1
+                    ]
                 } else {
-                    vec![0, stack.layers[layer].weights.len() - 1]
+                    vec![
+                        0,
+                        stack.layers[layer].weights.len() - 1
+                    ]
                 };
 
                 for index in indices {
