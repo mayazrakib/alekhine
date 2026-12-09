@@ -259,7 +259,18 @@ class MatchCommandTests(unittest.TestCase):
         )
 
     def test_match_preparation_rejects_invalid_budgets_and_sprt_parameters(self) -> None:
-        for name, invalid_setting in [("rounds", 0), ("rounds", 1000001), ("hash_mib", 0), ("hash_mib", 513), ("concurrency", 0), ("concurrency", 33), ("elo1", 0.0), ("elo1", float("nan")), ("alpha", 0.0), ("beta", 0.5)]:
+        for name, invalid_setting in [
+            ("rounds", 0),
+            ("rounds", 1000001),
+            ("hash_mib", 0),
+            ("hash_mib", 513),
+            ("concurrency", 0),
+            ("concurrency", 33),
+            ("elo1", 0.0),
+            ("elo1", float("nan")),
+            ("alpha", 0.0),
+            ("beta", 0.5)
+        ]:
             with self.subTest(
                 parameter=name,
                 setting=invalid_setting

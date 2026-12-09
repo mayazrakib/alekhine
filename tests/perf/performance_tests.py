@@ -289,7 +289,13 @@ class HarnessTests(unittest.TestCase):
 
         self.assertTrue(all((sample["node_count"] <= 64 for sample in search_samples if "_nodes_" in sample["name"])))
         first_outputs = [(sample["name"], sample["best_move"], sample["node_count"], sample["score_centipawns"]) for sample in search_samples]
-        second_outputs = [(sample["name"], sample["best_move"], sample["node_count"], sample["score_centipawns"]) for sample in second if sample["suite"] == "search"]
+
+        second_outputs = [(
+            sample["name"],
+            sample["best_move"],
+            sample["node_count"],
+            sample["score_centipawns"]
+        ) for sample in second if sample["suite"] == "search"]
 
         self.assertEqual(
             first_outputs,

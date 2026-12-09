@@ -221,7 +221,15 @@ class EngineIntegrationTests(ProcessTests):
         network_path = self.root / "model.nnue"
         dataset_path.write_text(TRAINING_RECORDS)
 
-        for options in [["--batch_size"], ["--unknown", "1"], ["--seed", "1", "--seed", "2"], ["--batch_size", "0"], ["--learning_rate", "NaN"], ["--learning_rate", "inf"], ["--maximum_record_count", "2"]]:
+        for options in [
+            ["--batch_size"],
+            ["--unknown", "1"],
+            ["--seed", "1", "--seed", "2"],
+            ["--batch_size", "0"],
+            ["--learning_rate", "NaN"],
+            ["--learning_rate", "inf"],
+            ["--maximum_record_count", "2"]
+        ]:
             self.run_program(
                 [str(self.engine_path), "train_network", str(dataset_path), str(network_path), "1", *options],
                 False
@@ -394,7 +402,11 @@ class EngineIntegrationTests(ProcessTests):
 
         client = self.create_client({"EvalFile": str(network_path), "Policy Simulations": "8"})
 
-        for fen, move_name in [("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1g1"), ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6"), ("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8n")]:
+        for fen, move_name in [
+            ("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1g1"),
+            ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6"),
+            ("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8n")
+        ]:
             client.start_game()
 
             best_move, _, _ = client.search_position(
@@ -867,7 +879,18 @@ class StockfishIntegrationTests(ProcessTests):
         pgn_path = self.root / "teacher.pgn"
         pgn_path.write_text(TEACHER_PGN)
         output_path = self.root / "positions.txt"
-        arguments = [sys.executable, str(PROJECT_DIRECTORY / "tools/scripts/generate_training_data.py"), "--pgn", str(pgn_path), "--teacher", str(self.stockfish_path), "--output", str(output_path)]
+
+        arguments = [
+            sys.executable,
+            str(PROJECT_DIRECTORY / "tools/scripts/generate_training_data.py"),
+            "--pgn",
+            str(pgn_path),
+            "--teacher",
+            str(self.stockfish_path),
+            "--output",
+            str(output_path)
+        ]
+
         output_path.write_text("Preserved labels.\n")
 
         self.run_program(

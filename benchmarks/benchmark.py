@@ -436,7 +436,19 @@ def run_training_suite(
             network_path = arguments.output / f"trained_{record_count}_{sample_index}.nnue"
 
             stdout, elapsed_nanoseconds, resources = execute_command(
-                [str(arguments.engine), "train_network", str(dataset_path), str(network_path), str(arguments.epochs), "--batch_size", str(arguments.batch_size), "--seed", "20261004", "--maximum_record_count", str(record_count)],
+                [
+                    str(arguments.engine),
+                    "train_network",
+                    str(dataset_path),
+                    str(network_path),
+                    str(arguments.epochs),
+                    "--batch_size",
+                    str(arguments.batch_size),
+                    "--seed",
+                    "20261004",
+                    "--maximum_record_count",
+                    str(record_count)
+                ],
                 arguments.output / "logs",
                 f"train_{record_count}_{sample_index}"
             )
@@ -549,7 +561,14 @@ def parse_arguments() -> argparse.Namespace:
 
     arguments = parser.parse_args()
 
-    for name, minimum, maximum in [("samples", 1, 100), ("minimum_ms", 1, 1000), ("nodes", 32, 1_000_000), ("depth", 1, 6), ("epochs", 1, 100), ("batch_size", 1, 8192)]:
+    for name, minimum, maximum in [
+        ("samples", 1, 100),
+        ("minimum_ms", 1, 1000),
+        ("nodes", 32, 1_000_000),
+        ("depth", 1, 6),
+        ("epochs", 1, 100),
+        ("batch_size", 1, 8192)
+    ]:
         if not minimum <= getattr(
             arguments,
             name
@@ -595,7 +614,12 @@ def run_benchmarks(arguments: argparse.Namespace) -> BenchmarkOutcome:
             arguments,
             name
         ) for name in ["suite", "samples", "minimum_ms", "nodes", "depth", "epochs", "batch_size", "training_records"]},
-        "suite_sha256": hashlib.sha256(b"".join(((PROJECT_DIRECTORY / path).read_bytes() for path in ["benchmarks/performance.rs", "tests/openings.epd", "benchmarks/benchmark.py", "benchmarks/benchmark_statistics.py"]))).hexdigest(),
+        "suite_sha256": hashlib.sha256(b"".join(((PROJECT_DIRECTORY / path).read_bytes() for path in [
+            "benchmarks/performance.rs",
+            "tests/openings.epd",
+            "benchmarks/benchmark.py",
+            "benchmarks/benchmark_statistics.py"
+        ]))).hexdigest(),
         "resource_scope": "GNU Time measures whole subprocesses. Linux proc CPU deltas use clock ticks, and RSS is the process high-water mark. Unsupported resource fields are null.",
         "training_scope": "Synthetic workload throughput includes loading, feature encoding, optimizer epochs, validation, quantization, and export. It is not model-quality evidence."
     }
@@ -717,7 +741,18 @@ def run_benchmarks(arguments: argparse.Namespace) -> BenchmarkOutcome:
 
             for measurement in measurements:
                 distribution = measurement["distribution"]
-                writer.writerow([measurement[field] for field in ["suite", "name", "model", "metric"]] + [distribution[field] for field in ["sample_count", "median", "p95", "coefficient_of_variation"]])
+
+                writer.writerow([measurement[field] for field in [
+                    "suite",
+                    "name",
+                    "model",
+                    "metric"
+                ]] + [distribution[field] for field in [
+                    "sample_count",
+                    "median",
+                    "p95",
+                    "coefficient_of_variation"
+                ]])
 
         write_json(
             manifest_path,
