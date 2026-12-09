@@ -351,6 +351,7 @@ def run_latency_suite(
 
                     cpu_before, _ = read_process_resources(client.process.pid)
                     started_at = time.perf_counter_ns()
+
                     command = {
                         "idle_ready": "isready",
                         "active_ready": "isready",
@@ -358,6 +359,7 @@ def run_latency_suite(
                         "ponderhit": "ponderhit",
                         "movetime_50": "go movetime 50"
                     }[name]
+
                     client.send_command(command)
 
                     transcript += client.wait_for_line(
