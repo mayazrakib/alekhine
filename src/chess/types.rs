@@ -358,7 +358,19 @@ mod tests {
             }
         }
 
-        for (promotion, suffix) in [(PieceType::KNIGHT, 'n'), (PieceType::BISHOP, 'b'), (PieceType::ROOK, 'r'), (PieceType::QUEEN, 'q')] {
+        for (promotion, suffix) in [(
+            PieceType::KNIGHT,
+            'n'
+        ), (
+            PieceType::BISHOP,
+            'b'
+        ), (
+            PieceType::ROOK,
+            'r'
+        ), (
+            PieceType::QUEEN,
+            'q'
+        )] {
             assert_eq!(
                 Move::create_move(
                     48,
