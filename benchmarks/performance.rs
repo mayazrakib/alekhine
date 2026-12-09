@@ -67,6 +67,7 @@ fn parse_options() -> BenchmarkResult<BenchmarkOptions> {
         dataset_path: None,
         record_count: 256
     };
+
     let mut arguments = env::args().skip(1);
 
     while let Some(argument) = arguments.next() {
@@ -167,6 +168,7 @@ where
         &mut operation,
         1
     )?;
+
     write_sample(
         name,
         model,
@@ -203,6 +205,7 @@ where
             &mut operation,
             iteration_count
         )?;
+
         write_sample(
             name,
             model,
@@ -304,6 +307,7 @@ fn run_microbenchmarks(
         options,
         |index| {
             let slot = index as usize % position_count;
+
             let accumulator = network.update_accumulator(
                 black_box(&accumulators[slot]),
                 black_box(&changes[slot])
@@ -337,6 +341,7 @@ fn run_microbenchmarks(
         options,
         |index| {
             let slot = index as usize % position_count;
+
             let policies = network.evaluate_policies(
                 black_box(&positions[slot]),
                 black_box(&accumulators[slot]),
@@ -387,6 +392,7 @@ fn run_microbenchmarks(
             &mut positions[slot],
             3
         )?;
+
         assert_eq!(
             actual_count,
             expected_count
@@ -424,6 +430,7 @@ fn execute_search(
 ) -> BenchmarkResult<SearchResult> {
     let control = SearchControl::default();
     control.start_search(limits);
+
     let mut search = Search::create_search(
         network,
         table,
@@ -448,6 +455,7 @@ fn run_search_benchmarks(
 
     for profile in profiles {
         let mut search_options = SearchOptions::default();
+
         let hash_mib = match profile {
             "hash_1" => 1,
             "hash_64" => 64,
@@ -497,6 +505,7 @@ fn run_search_benchmarks(
                         }
 
                         let started_at = Instant::now();
+
                         let search_result = execute_search(
                             position,
                             network,
@@ -504,14 +513,17 @@ fn run_search_benchmarks(
                             search_options,
                             &limits
                         )?;
+
                         let elapsed_nanoseconds = started_at.elapsed().as_nanos();
                         assert!(legal_moves.moves[..legal_moves.count].contains(&search_result.best_move));
                         assert!((limits.node_count == 0) || (search_result.node_count <= limits.node_count));
+
                         let phase = if sample_index == 0 {
                             "first pass"
                         } else {
                             "measured"
                         };
+
                         let best_move = search_result.best_move.get_uci();
                         let node_count = search_result.node_count;
                         let depth_plies = search_result.completed_depth_plies;
@@ -563,6 +575,7 @@ fn generate_dataset(
                     "performance_game_{game_index}"
                 )
             };
+
             writeln!(
                 writer,
                 "{fen} | {} | 0.5 | {}:1 | {game_id}",
