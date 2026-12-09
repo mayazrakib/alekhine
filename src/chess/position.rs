@@ -26,8 +26,28 @@ use crate::chess::types::{
     WHITE_QUEENSIDE
 };
 
-const KING_DIRECTIONS: [[i32; 2]; 8] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-const KNIGHT_DIRECTIONS: [[i32; 2]; 8] = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+const KING_DIRECTIONS: [[i32; 2]; 8] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1]
+];
+
+const KNIGHT_DIRECTIONS: [[i32; 2]; 8] = [
+    [1, 2],
+    [2, 1],
+    [-1, 2],
+    [-2, 1],
+    [1, -2],
+    [2, -1],
+    [-1, -2],
+    [-2, -1]
+];
+
 const PIECE_NAMES: &[u8] = b"PNBRQKpnbrqk";
 const KNIGHT_ATTACKS: [Bitboard; BOARD_SQUARE_COUNT] = build_attack_masks(&KNIGHT_DIRECTIONS);
 const KING_ATTACKS: [Bitboard; BOARD_SQUARE_COUNT] = build_attack_masks(&KING_DIRECTIONS);
