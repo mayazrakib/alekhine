@@ -1,32 +1,35 @@
 version: 2
 updates:
-    - package-ecosystem: github-actions
-      pull-request-branch-name:
-          prefix: feature
-          branch-name-case: lowercase
-      directory: /
-      schedule:
-          interval: weekly
-          day: monday
-          time: '09:00'
-          timezone: Australia/Sydney
-    - package-ecosystem: uv
-      pull-request-branch-name:
-          prefix: feature
-          branch-name-case: lowercase
-      directory: /
-      schedule:
-          interval: weekly
-          day: monday
-          time: '09:00'
-          timezone: Australia/Sydney
-    - package-ecosystem: cargo
-      pull-request-branch-name:
-          prefix: feature
-          branch-name-case: lowercase
-      directory: /
-      schedule:
-          interval: weekly
-          day: monday
-          time: '09:00'
-          timezone: Australia/Sydney
+    -
+        package-ecosystem: github-actions
+        pull-request-branch-name:
+            prefix: feature
+            branch-name-case: lowercase
+        directory: /
+        schedule:
+            interval: weekly
+            day: monday
+            time: '09:00'
+            timezone: Australia/Sydney
+    -
+        package-ecosystem: uv
+        pull-request-branch-name:
+            prefix: feature
+            branch-name-case: lowercase
+        directory: /
+        schedule:
+            interval: weekly
+            day: monday
+            time: '09:00'
+            timezone: Australia/Sydney
+    -
+        package-ecosystem: cargo
+        pull-request-branch-name:
+            prefix: feature
+            branch-name-case: lowercase
+        directory: /
+        schedule:
+            interval: weekly
+            day: monday
+            time: '09:00'
+            timezone: Australia/Sydney
