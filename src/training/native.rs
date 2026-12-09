@@ -831,7 +831,13 @@ mod tests {
         let feature_index = encode_features(&record.board).features[0][0].index as usize;
         let policy_head = record.policies.iter().find(|policy| policy.probability > 0.0).unwrap().heads[0];
 
-        for parameter in [OUTPUT_BIAS_OFFSET, OUTPUT_BIAS_OFFSET + 1, OUTPUT_BIAS_OFFSET + policy_head, feature_index * NEURAL_HIDDEN_COUNT, FEATURE_PARAMETER_COUNT] {
+        for parameter in [
+            OUTPUT_BIAS_OFFSET,
+            OUTPUT_BIAS_OFFSET + 1,
+            OUTPUT_BIAS_OFFSET + policy_head,
+            feature_index * NEURAL_HIDDEN_COUNT,
+            FEATURE_PARAMETER_COUNT
+        ] {
             let original = network.parameters[parameter];
             network.parameters[parameter] = original + 0.001;
 

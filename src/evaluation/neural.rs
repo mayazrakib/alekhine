@@ -198,7 +198,11 @@ pub fn get_policy_head_indices(
         0
     };
 
-    return [4 + (chess_move.get_origin() as usize ^ square_mask), 68 + (chess_move.get_destination() as usize ^ square_mask), promotion_head];
+    return [
+        4 + (chess_move.get_origin() as usize ^ square_mask),
+        68 + (chess_move.get_destination() as usize ^ square_mask),
+        promotion_head
+    ];
 }
 
 fn read_integer(
@@ -388,7 +392,13 @@ impl NeuralNetwork {
         let mut payload = Vec::new();
         payload.extend_from_slice(NEURAL_MAGIC);
 
-        for integer in [NEURAL_FEATURE_COUNT, NEURAL_HIDDEN_COUNT, NEURAL_HEAD_COUNT, NEURAL_QUANTIZATION_SCALE as usize, NEURAL_SCORE_SCALE as usize] {
+        for integer in [
+            NEURAL_FEATURE_COUNT,
+            NEURAL_HIDDEN_COUNT,
+            NEURAL_HEAD_COUNT,
+            NEURAL_QUANTIZATION_SCALE as usize,
+            NEURAL_SCORE_SCALE as usize
+        ] {
             payload.extend_from_slice(&(integer as u32).to_le_bytes());
         }
 
@@ -442,7 +452,13 @@ impl NeuralNetwork {
 
         let mut offset = NEURAL_MAGIC.len();
 
-        for expected in [NEURAL_FEATURE_COUNT, NEURAL_HIDDEN_COUNT, NEURAL_HEAD_COUNT, NEURAL_QUANTIZATION_SCALE as usize, NEURAL_SCORE_SCALE as usize] {
+        for expected in [
+            NEURAL_FEATURE_COUNT,
+            NEURAL_HIDDEN_COUNT,
+            NEURAL_HEAD_COUNT,
+            NEURAL_QUANTIZATION_SCALE as usize,
+            NEURAL_SCORE_SCALE as usize
+        ] {
             if read_integer(
                 payload,
                 &mut offset
@@ -465,7 +481,12 @@ impl NeuralNetwork {
         network.has_trained_policy = (flags & 2) != 0;
         network.has_trained_outcome = (flags & 4) != 0;
 
-        for weights in [&mut network.feature_weights[..], &mut network.hidden_biases[..], &mut network.output_weights[..], &mut network.output_biases[..]] {
+        for weights in [
+            &mut network.feature_weights[..],
+            &mut network.hidden_biases[..],
+            &mut network.output_weights[..],
+            &mut network.output_biases[..]
+        ] {
             for weight in weights {
                 let bytes: [u8; 2] = payload[offset..(offset + 2)].try_into()
                     .map_err(|_| EngineError::create_invalid_input("Failed to load a neural weight."))?;
