@@ -59,6 +59,7 @@ impl TranspositionTable {
             entries: Vec::new(),
             generation: 0
         };
+
         table.resize_table(size_mib)?;
 
         return Ok(table);
@@ -157,6 +158,7 @@ impl TranspositionTable {
 
     pub fn get_hashfull_per_mille(&self) -> i32 {
         let sample_count = self.entries.len().min(1000);
+
         let occupied_count = self.entries[..sample_count].iter()
             .filter(|entry| (entry.depth_plies >= 0) && (entry.generation == self.generation)).count();
 

@@ -81,10 +81,12 @@ fn test_neural_accumulators_for_special_moves_and_king_buckets() {
 
         for &chess_move in &moves.moves[..moves.count] {
             let undo = position.make_move(chess_move).unwrap();
+
             let incremental = network.update_accumulator(
                 &accumulator,
                 &undo
             );
+
             assert_eq!(
                 incremental,
                 network.build_accumulator(&position)
@@ -198,6 +200,7 @@ fn test_policy_batch_matches_individual_heads() {
     let mut position = Position::parse_fen("4k3/P7/8/8/8/8/7p/4K3 w - - 0 1").unwrap();
     let moves = position.generate_legal_moves(false).unwrap();
     let accumulator = network.build_accumulator(&position);
+
     let policies = network.evaluate_policies(
         &position,
         &accumulator,
@@ -323,11 +326,14 @@ fn test_hybrid_verification_preserves_small_node_budgets() {
         let network = Network::create_network();
         let mut table = TranspositionTable::create_table(1).unwrap();
         let control = SearchControl::default();
+
         let limits = SearchLimits {
             node_count,
             ..SearchLimits::default()
         };
+
         control.start_search(&limits);
+
         let mut search = Search::create_search(
             &network,
             &mut table,
@@ -337,12 +343,15 @@ fn test_hybrid_verification_preserves_small_node_budgets() {
                 ..SearchOptions::default()
             }
         ).unwrap();
+
         let mut root = Position::parse_fen(START_FEN).unwrap();
+
         let searched = search.run_search(
             root.clone(),
             &limits,
             &mut |_| ()
         ).unwrap();
+
         assert!(searched.node_count <= node_count);
         assert_eq!(
             searched.best_move,
@@ -388,10 +397,12 @@ fn test_attack_features_change_when_a_slider_is_unblocked() {
     let before = network.build_accumulator(&position);
     let chess_move = position.find_legal_move("d3e4").unwrap();
     let undo = position.make_move(chess_move).unwrap();
+
     let after = network.update_accumulator(
         &before,
         &undo
     );
+
     assert_eq!(
         after.features,
         encode_features(&after.board)
@@ -412,12 +423,15 @@ fn test_quiescence_detects_stalemate_without_tactical_moves() {
     let mut table = TranspositionTable::create_table(1).unwrap();
     let control = SearchControl::default();
     let mut root = Position::parse_fen("7k/5Q2/5K2/8/8/8/8/8 w - - 0 1").unwrap();
+
     let limits = SearchLimits {
         depth_plies: 1,
         root_moves: vec![root.find_legal_move("f7g6").unwrap(); 1],
         ..SearchLimits::default()
     };
+
     control.start_search(&limits);
+
     let mut search = Search::create_search(
         &network,
         &mut table,
@@ -427,11 +441,13 @@ fn test_quiescence_detects_stalemate_without_tactical_moves() {
             ..SearchOptions::default()
         }
     ).unwrap();
+
     let searched = search.run_search(
         root,
         &limits,
         &mut |_| ()
     ).unwrap();
+
     assert_eq!(
         searched.score,
         0
@@ -451,11 +467,14 @@ fn test_root_verification_matches_full_root_search() {
             let network = Network::create_network();
             let mut table = TranspositionTable::create_table(1).unwrap();
             let control = SearchControl::default();
+
             let limits = SearchLimits {
                 depth_plies: 3,
                 ..SearchLimits::default()
             };
+
             control.start_search(&limits);
+
             let mut search = Search::create_search(
                 &network,
                 &mut table,
@@ -468,11 +487,13 @@ fn test_root_verification_matches_full_root_search() {
                     ..SearchOptions::default()
                 }
             ).unwrap();
+
             let searched = search.run_search(
                 Position::parse_fen(fen).unwrap(),
                 &limits,
                 &mut |_| ()
             ).unwrap();
+
             scores.push(searched.score);
         }
 

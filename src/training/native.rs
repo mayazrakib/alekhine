@@ -185,12 +185,15 @@ fn parse_training_record(
 
         Some(outcome)
     };
+
     let side = position.get_side_to_move();
+
     let sign = if side == Color::WHITE {
         1.0
     } else {
         -1.0
     };
+
     let mut board = [0; BOARD_SQUARE_COUNT];
 
     for (square, piece) in board.iter_mut().enumerate() {
@@ -214,13 +217,16 @@ fn parse_training_record(
 
         return [0.0, 1.0, 0.0];
     });
+
     let teacher_probability = compute_sigmoid(white_score as f32 * sign / NEURAL_SCORE_SCALE as f32);
+
     let value_target = if let Some(outcome) = outcome_target {
         teacher_probability * (1.0 - OUTCOME_MIXTURE)
             + (outcome[0] + outcome[1] * 0.5) * OUTCOME_MIXTURE
     } else {
         teacher_probability
     };
+
     let mut policies = Vec::new();
 
     if fields[3] != "?" {
@@ -230,7 +236,9 @@ fn parse_training_record(
         for target in fields[3].split_whitespace() {
             let (move_name, probability_text) = target.split_once(':')
                 .ok_or_else(|| EngineError::create_invalid_input("Failed to parse a policy target; expected move:probability."))?;
+
             position.find_legal_move(move_name)?;
+
             let probability = probability_text.parse::<f32>()
                 .map_err(|_| EngineError::create_invalid_input("Failed to parse a policy probability."))?;
 
@@ -321,6 +329,7 @@ impl FloatingNetwork {
             0.0,
             1.0
         ).powi(2));
+
         let mut outputs = [0.0; NEURAL_HEAD_COUNT];
 
         for (head, output) in outputs.iter_mut().enumerate() {
@@ -346,10 +355,12 @@ impl FloatingNetwork {
     ) -> f32 {
         let forward = self.compute_forward_pass(record);
         let probability = compute_sigmoid(forward.outputs[0]);
+
         let mut loss = compute_cross_entropy(
             probability,
             record.value_target
         );
+
         let mut output_gradients = [0.0; NEURAL_HEAD_COUNT];
         output_gradients[0] = probability - record.value_target;
 
@@ -358,6 +369,7 @@ impl FloatingNetwork {
                 f32::NEG_INFINITY,
                 f32::max
             );
+
             let mut probabilities = [0.0; 3];
 
             for (index, probability) in probabilities.iter_mut().enumerate() {
@@ -383,10 +395,12 @@ impl FloatingNetwork {
 
                 return logit;
             }).collect();
+
             let maximum = logits.iter().copied().fold(
                 f32::NEG_INFINITY,
                 f32::max
             );
+
             let total: f32 = logits.iter().map(|logit| (logit - maximum).exp()).sum();
 
             for (policy, logit) in record.policies.iter().zip(logits) {
@@ -406,6 +420,7 @@ impl FloatingNetwork {
         let Some(gradients) = gradients else {
             return loss;
         };
+
         let mut hidden_gradients = [0.0; NEURAL_INPUT_COUNT];
 
         for (head, &output_gradient) in output_gradients.iter().enumerate() {
@@ -450,6 +465,7 @@ impl FloatingNetwork {
         let weights: Vec<i16> = self.parameters.iter().map(|parameter| {
             return (parameter * NEURAL_QUANTIZATION_SCALE as f32).round() as i16;
         }).collect();
+
         let mut network = NeuralNetwork::create_zero_network();
         network.feature_weights.copy_from_slice(&weights[..FEATURE_PARAMETER_COUNT]);
         network.hidden_biases.copy_from_slice(&weights[FEATURE_PARAMETER_COUNT..OUTPUT_PARAMETER_OFFSET]);
@@ -502,6 +518,7 @@ pub(crate) fn load_training_dataset(
 
     loop {
         let mut bytes = Vec::new();
+
         let byte_count = input.by_ref().take(MAXIMUM_RECORD_BYTES as u64 + 1).read_until(
             b'\n',
             &mut bytes
@@ -576,6 +593,7 @@ pub fn train_network(
         dataset_path,
         options.maximum_record_count
     )?;
+
     let records = dataset.records;
     let duplicate_record_count = dataset.duplicate_record_count;
     let dataset_fingerprint = dataset.dataset_fingerprint;
@@ -587,18 +605,22 @@ pub fn train_network(
     let mut random = RandomSequence::create_sequence(options.seed);
     let mut network = FloatingNetwork::create_network(&mut random);
     let mut best_network = network.clone();
+
     let initial_validation_loss = compute_validation_loss(
         &network,
         &records
     );
+
     let mut best_validation_loss = f32::INFINITY;
     let mut best_epoch = 0;
     let mut first_moments = vec![0.0f32; PARAMETER_COUNT];
     let mut second_moments = vec![0.0f32; PARAMETER_COUNT];
     let mut gradients = vec![0.0f32; PARAMETER_COUNT];
+
     let mut indices: Vec<usize> = records.iter().enumerate().filter_map(|(index, record)| {
         return (!record.is_validation).then_some(index);
     }).collect();
+
     let mut step_count = 0u64;
 
     observer(&format!("Loaded {training_record_count} training records and {validation_record_count} validation records; removed {duplicate_record_count} duplicates."));
@@ -633,6 +655,7 @@ pub fn train_network(
                     -1.0,
                     1.0
                 );
+
                 first_moments[parameter_index] = ADAM_FIRST_DECAY * first_moments[parameter_index]
                     + (1.0 - ADAM_FIRST_DECAY) * gradient;
                 second_moments[parameter_index] = ADAM_SECOND_DECAY * second_moments[parameter_index]
@@ -680,10 +703,12 @@ pub fn train_network(
         has_trained_policy,
         has_trained_outcome
     );
+
     let mut maximum_quantization_error_centipawns = 0.0f32;
 
     for record in records.iter().filter(|record| record.is_validation).take(256) {
         let features = encode_features(&record.board);
+
         let mut accumulator = crate::evaluation::neural::NeuralAccumulator {
             board: record.board,
             features,
@@ -701,16 +726,19 @@ pub fn train_network(
         }
 
         let float_score = best_network.compute_forward_pass(record).outputs[0] * NEURAL_SCORE_SCALE as f32;
+
         let integer_score = quantized.evaluate_head(
             &accumulator,
             record.side,
             0
         ) as f32 * NEURAL_SCORE_SCALE as f32;
+
         maximum_quantization_error_centipawns = maximum_quantization_error_centipawns.max((float_score - integer_score).abs());
     }
 
     quantized.save_network(output_path)?;
     let fingerprint = quantized.get_fingerprint();
+
     let manifest = format!(
         concat!(
             "{{\n",
@@ -750,6 +778,7 @@ pub fn train_network(
         has_trained_policy = has_trained_policy,
         has_trained_outcome = has_trained_outcome
     );
+
     let mut manifest_output = OpenOptions::new().write(true).create_new(true).open(manifest_path)?;
     manifest_output.write_all(manifest.as_bytes())?;
     manifest_output.flush()?;
@@ -791,6 +820,7 @@ mod tests {
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 | 100 | 1 | e2e4:0.7 d2d4:0.3 | gradient_game",
             &mut HashSet::new()
         ).unwrap().unwrap();
+
         let mut network = FloatingNetwork::create_network(&mut RandomSequence::create_sequence(42));
         let mut gradients = vec![0.0; PARAMETER_COUNT];
         network.compute_loss_gradient(
@@ -804,15 +834,19 @@ mod tests {
         for parameter in [OUTPUT_BIAS_OFFSET, OUTPUT_BIAS_OFFSET + 1, OUTPUT_BIAS_OFFSET + policy_head, feature_index * NEURAL_HIDDEN_COUNT, FEATURE_PARAMETER_COUNT] {
             let original = network.parameters[parameter];
             network.parameters[parameter] = original + 0.001;
+
             let upper_loss = network.compute_loss_gradient(
                 &record,
                 None
             );
+
             network.parameters[parameter] = original - 0.001;
+
             let lower_loss = network.compute_loss_gradient(
                 &record,
                 None
             );
+
             network.parameters[parameter] = original;
             let numerical_gradient = (upper_loss - lower_loss) / 0.002;
             assert!((numerical_gradient - gradients[parameter]).abs() < 0.002);
@@ -825,12 +859,15 @@ mod tests {
             "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1 | 400 | ? | ? | unknown_game",
             &mut HashSet::new()
         ).unwrap().unwrap();
+
         assert!(unknown.outcome_target.is_none());
         assert!((unknown.value_target - 0.26894143).abs() < 0.000001);
+
         let black_win = parse_training_record(
             "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1 | -400 | 0 | ? | black_win",
             &mut HashSet::new()
         ).unwrap().unwrap();
+
         assert_eq!(
             black_win.outcome_target,
             Some([1.0, 0.0, 0.0])
@@ -844,6 +881,7 @@ mod tests {
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1 | 0 | ? | e2e4:7 d2d4:3 | policy_game",
             &mut HashSet::new()
         ).unwrap().unwrap();
+
         assert_eq!(
             record.policies.len(),
             20
@@ -874,6 +912,7 @@ mod tests {
             "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1 | 100 | ? | ? | unknown_game",
             &mut HashSet::new()
         ).unwrap().unwrap();
+
         let network = FloatingNetwork::create_network(&mut RandomSequence::create_sequence(42));
         let mut gradients = vec![0.0; PARAMETER_COUNT];
         network.compute_loss_gradient(
@@ -890,14 +929,17 @@ mod tests {
     #[test]
     fn test_position_deduplication_ignores_clocks_and_game_identifiers() {
         let mut seen_positions = HashSet::new();
+
         let first = parse_training_record(
             "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1 | 0 | ? | ? | game_0",
             &mut seen_positions
         ).unwrap();
+
         let duplicate = parse_training_record(
             "4k3/8/8/8/8/8/4P3/4K3 w - - 40 22 | 100 | 1 | ? | game_3",
             &mut seen_positions
         ).unwrap();
+
         assert!(first.is_some());
         assert!(duplicate.is_none());
         assert_eq!(
@@ -913,10 +955,12 @@ mod tests {
                 &format!("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1 | 0 | ? | ? | {game_id}"),
                 &mut HashSet::new()
             ).unwrap().unwrap();
+
             let second = parse_training_record(
                 &format!("4k3/8/8/8/8/4P3/8/4K3 b - - 0 1 | 0 | ? | ? | {game_id}"),
                 &mut HashSet::new()
             ).unwrap().unwrap();
+
             assert_eq!(
                 first.is_validation,
                 second.is_validation
@@ -940,6 +984,7 @@ mod tests {
                     prediction,
                     target
                 );
+
                 assert!(loss.is_finite());
                 assert!(loss >= 0.0);
             }

@@ -175,6 +175,7 @@ impl DenseLayer {
     ) -> Vec<i32> {
         return self.biases.iter().enumerate().map(|(output_index, &bias)| {
             let weights = &self.weights[output_index * self.input_count..(output_index + 1) * self.input_count];
+
             let sum = weights.iter().zip(inputs).fold(
                 i64::from(bias),
                 |sum, (&weight, &input)| sum + i64::from(weight) * i64::from(input)
@@ -258,15 +259,18 @@ fn build_threat_geometry() -> ThreatGeometry {
         edge_counts: [0; 12],
         piece_offsets: [0; 12]
     };
+
     let mut total_feature_count = 0;
 
     for piece_index in 0..12 {
         let piece_type = piece_index % 6 + 1;
+
         let sign = if piece_index < 6 {
             1
         } else {
             -1
         };
+
         geometry.piece_offsets[piece_index] = total_feature_count;
 
         for origin in 0..BOARD_SQUARE_COUNT {
@@ -323,12 +327,15 @@ fn encode_piece_features(
         board,
         perspective
     );
+
     let rank_orientation = perspective * 56;
+
     let file_orientation = if king_square % 8 < 4 {
         7
     } else {
         0
     };
+
     let oriented_king = king_square ^ rank_orientation;
     let king_bucket = (7 - oriented_king / 8) * 4 + (oriented_king % 8).min(7 - oriented_king % 8);
 
@@ -339,6 +346,7 @@ fn encode_piece_features(
 
         let piece_type = piece.unsigned_abs() as usize;
         let is_enemy = (piece < 0) != (perspective == 1);
+
         let piece_channel = if piece_type == 6 {
             10
         } else {
@@ -354,15 +362,18 @@ fn encode_threat_features(
     perspective: usize
 ) -> Vec<usize> {
     let geometry = THREAT_GEOMETRY.get_or_init(build_threat_geometry);
+
     let king_square = get_king_square(
         board,
         perspective
     );
+
     let orientation = perspective * 56 + if king_square % 8 >= 4 {
         7
     } else {
         0
     };
+
     let mut features = Vec::new();
 
     for (origin, &attacker) in board.iter().enumerate() {
@@ -386,10 +397,13 @@ fn encode_threat_features(
             }
 
             let target_type = target.unsigned_abs() as usize;
+
             let Some(target_type_index) = target_types.iter().position(|&piece_type| piece_type == target_type) else {
                 continue;
             };
+
             let oriented_destination = destination ^ orientation;
+
             let has_redundant_direction = (attacker_type == target_type)
                 && (((attacker < 0) != (target < 0)) || (attacker_type != 1))
                 && (oriented_origin < oriented_destination);
@@ -415,10 +429,12 @@ fn encode_threat_features(
 pub fn calculate_stockfish_centipawn_scale(board: &[i32; BOARD_SQUARE_COUNT]) -> f64 {
     let material_weights = [0, 1, 3, 3, 5, 9, 0];
     let material: i32 = board.iter().map(|piece| material_weights[piece.unsigned_abs() as usize]).sum();
+
     let normalized_material = material.clamp(
         17,
         78
     ) as f64 / 58.0;
+
     let normalization = -72.32565836 * normalized_material.powi(3)
         + 185.93832038 * normalized_material.powi(2)
         - 144.58862193 * normalized_material
@@ -456,11 +472,13 @@ impl StockfishNetwork {
         }
 
         let network_hash = cursor.read_unsigned()?;
+
         let hidden_width = match network_hash {
             BIG_NETWORK_HASH => 1024,
             SMALL_NETWORK_HASH => 128,
             _ => return Err(create_format_error())
         };
+
         let description_length = cursor.read_unsigned()? as usize;
 
         if description_length > MAXIMUM_DESCRIPTION_BYTES {
@@ -469,6 +487,7 @@ impl StockfishNetwork {
 
         cursor.read_bytes(description_length)?;
         let is_big = hidden_width == MAXIMUM_HIDDEN_WIDTH;
+
         let transformer_hash = if is_big {
             BIG_TRANSFORMER_HASH
         } else {
@@ -483,20 +502,24 @@ impl StockfishNetwork {
             hidden_width,
             3
         )?;
+
         let threat_weights = if is_big {
             cursor.read_bytes(THREAT_FEATURE_COUNT * hidden_width)?.iter().map(|&weight| weight as i8).collect()
         } else {
             Vec::new()
         };
+
         let piece_weights = cursor.read_compressed::<i16>(
             PIECE_FEATURE_COUNT * hidden_width,
             3
         )?;
+
         let psqt_count = (PIECE_FEATURE_COUNT + if is_big {
             THREAT_FEATURE_COUNT
         } else {
             0
         }) * STOCKFISH_BUCKET_COUNT;
+
         let psqt_weights = cursor.read_compressed::<i32>(
             psqt_count,
             5
@@ -570,6 +593,7 @@ impl StockfishNetwork {
 
     fn encode_dense_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::new();
+
         let stack_hash = if self.hidden_width == MAXIMUM_HIDDEN_WIDTH {
             BIG_STACK_HASH
         } else {
@@ -621,6 +645,7 @@ impl StockfishNetwork {
 
         for perspective in 0..2 {
             sums[perspective][..self.hidden_width].copy_from_slice(&self.transformer.biases);
+
             let piece_features = encode_piece_features(
                 board,
                 perspective
@@ -668,6 +693,7 @@ impl StockfishNetwork {
 
         let moving_side = usize::from(side == Color::BLACK);
         let mut inputs = Vec::with_capacity(self.hidden_width);
+
         let activation_limit = if is_big {
             255
         } else {
@@ -680,10 +706,12 @@ impl StockfishNetwork {
                     0,
                     activation_limit
                 );
+
                 let second = i32::from(sums[perspective][channel + self.hidden_width / 2]).clamp(
                     0,
                     activation_limit
                 );
+
                 inputs.push(((first * second) / 512) as u8);
             }
         }
@@ -718,14 +746,17 @@ impl StockfishNetwork {
         }
 
         let second_outputs = stack.layers[1].calculate_outputs(&second_inputs);
+
         let final_inputs: Vec<u8> = second_outputs.iter().map(|&activation| (activation >> 6).clamp(
             0,
             127
         ) as u8).collect();
+
         let output = stack.layers[2].calculate_outputs(&final_inputs)[0];
         let forward_score = i64::from(first_outputs[DENSE_FIRST_OUTPUT_COUNT - 1]) * 9600 / 8128;
         let positional_score = ((i64::from(output) + forward_score) / 16) as i32;
         let psqt_score = features.psqt_scores[bucket_index];
+
         let centipawn_score = ((f64::from(psqt_score) + f64::from(positional_score)) * features.centipawn_scale).round().clamp(
             -20000.0,
             20000.0
@@ -743,6 +774,7 @@ impl StockfishNetwork {
         position: &Position
     ) -> i32 {
         let board = std::array::from_fn(|square| position.get_piece(square as i32));
+
         let features = self.build_features(
             &board,
             position.get_side_to_move()
@@ -774,10 +806,12 @@ mod tests {
     #[test]
     fn test_signed_compression_decodes_boundaries() {
         let bytes = create_compressed_bytes(&[0x80, 0x80, 0x7e, 0x7f, 0x00, 0xff, 0xff, 0x01]);
+
         let mut cursor = ByteCursor {
             bytes: &bytes,
             offset: 0
         };
+
         assert_eq!(
             cursor.read_compressed::<i16>(
                 4,
@@ -791,10 +825,12 @@ mod tests {
     fn test_signed_compression_rejects_overflow_and_unterminated_values() {
         for payload in [&[0x80, 0x80, 0x02][..], &[0x80, 0x80, 0x80][..], &[0x80][..]] {
             let bytes = create_compressed_bytes(payload);
+
             let mut cursor = ByteCursor {
                 bytes: &bytes,
                 offset: 0
             };
+
             assert!(cursor.read_compressed::<i16>(
                 1,
                 3
@@ -806,10 +842,12 @@ mod tests {
     fn test_signed_compression_rejects_unconsumed_and_truncated_payloads() {
         for payload in [&[0, 0][..], &[0x80][..]] {
             let bytes = create_compressed_bytes(payload);
+
             let mut cursor = ByteCursor {
                 bytes: &bytes,
                 offset: 0
             };
+
             assert!(cursor.read_compressed::<i16>(
                 1,
                 3
@@ -832,6 +870,7 @@ mod tests {
             ],
             input_count: 2
         };
+
         assert_eq!(
             layer.calculate_outputs(&[127, 100]),
             vec![-3656, 3429]

@@ -197,6 +197,7 @@ pub fn calculate_time_budget(
         1,
         available_milliseconds
     );
+
     let maximum_milliseconds = available_milliseconds.min(optimum_milliseconds.max((optimum_milliseconds * 4).min(available_milliseconds / 3)));
 
     return TimeBudget {
@@ -352,6 +353,7 @@ impl<'a> Search<'a> {
             position,
             accumulator
         );
+
         let side = get_color_index(position.get_side_to_move());
         let index = position.get_pawn_key() as usize % CORRECTION_ENTRY_COUNT;
 
@@ -375,6 +377,7 @@ impl<'a> Search<'a> {
             -2000,
             2000
         );
+
         let previous = *history as i32;
         *history = (previous + bounded_bonus - previous * bounded_bonus.abs() / HISTORY_LIMIT) as i16;
     }
@@ -401,6 +404,7 @@ impl<'a> Search<'a> {
         ply: usize
     ) {
         let mut scores = [0; MAXIMUM_MOVE_COUNT];
+
         let policy_scores = self.network.evaluate_policies(
             position,
             accumulator,
@@ -422,15 +426,18 @@ impl<'a> Search<'a> {
                 };
 
                 let attacker_score = get_piece_score(position.get_piece(chess_move.get_origin()));
+
                 let exchange_score = calculate_exchange_score(
                     position,
                     chess_move
                 );
+
                 let capture_priority = if exchange_score >= 0 {
                     1000000
                 } else {
                     -1000000
                 };
+
                 score += capture_priority + (victim_score * 16) - attacker_score + PIECE_SCORES[chess_move.get_promotion() as usize];
                 let captured_type = position.get_piece(chess_move.get_destination()).unsigned_abs() as usize;
                 score += self.capture_history[piece_index][destination][captured_type] as i32;
@@ -528,10 +535,12 @@ impl<'a> Search<'a> {
             self.previous_moves[ply] = chess_move;
             self.previous_contexts[ply] = Some(get_piece_index(position.get_piece(chess_move.get_origin())) * BOARD_SQUARE_COUNT + chess_move.get_destination() as usize);
             let undo = position.make_move(chess_move)?;
+
             let next_accumulator = self.network.update_accumulator(
                 accumulator,
                 &undo
             );
+
             let searched_score = self.search_quiescence(
                 position,
                 &next_accumulator,
@@ -539,6 +548,7 @@ impl<'a> Search<'a> {
                 -alpha,
                 ply + 1
             );
+
             position.unmake_move(&undo);
             let score = -searched_score?;
 
@@ -621,10 +631,12 @@ impl<'a> Search<'a> {
         let original_alpha = alpha;
         let search_key = position.get_search_key();
         let cached = self.transposition_table.probe_position(search_key);
+
         let transposition_move = cached.map_or(
             Move::default(),
             |entry| entry.best_move
         );
+
         let is_principal_node = (beta - alpha) > 1;
         let has_excluded_move = self.excluded_moves[ply].encoding != 0;
 
@@ -661,6 +673,7 @@ impl<'a> Search<'a> {
             self.previous_moves[ply] = Move::default();
             self.previous_contexts[ply] = None;
             self.extension_counts[ply + 1] = self.extension_counts[ply];
+
             let null_score = self.search_position(
                 position,
                 accumulator,
@@ -669,11 +682,13 @@ impl<'a> Search<'a> {
                 -beta + 1,
                 ply + 1
             );
+
             position.unmake_move(&undo);
             let null_score = -null_score?;
 
             if !self.was_interrupted && (null_score >= beta) && (null_score.abs() < MATE_THRESHOLD) {
                 self.is_null_verification = true;
+
                 let verification = self.search_position(
                     position,
                     accumulator,
@@ -682,6 +697,7 @@ impl<'a> Search<'a> {
                     beta,
                     ply
                 );
+
                 self.is_null_verification = false;
                 let verified_score = verification?;
 
@@ -706,6 +722,7 @@ impl<'a> Search<'a> {
                     && (cached_score.abs() < MATE_THRESHOLD) && (entry.best_move.encoding != 0) {
                     let singular_beta = cached_score - depth_plies * SINGULAR_MARGIN_CENTIPAWNS_PER_PLY;
                     self.excluded_moves[ply] = entry.best_move;
+
                     let alternative_score = self.search_position(
                         position,
                         accumulator,
@@ -714,6 +731,7 @@ impl<'a> Search<'a> {
                         singular_beta,
                         ply
                     );
+
                     self.excluded_moves[ply] = Move::default();
 
                     if alternative_score? < singular_beta {
@@ -745,21 +763,27 @@ impl<'a> Search<'a> {
             self.previous_moves[ply] = chess_move;
             self.previous_contexts[ply] = Some(piece_index * BOARD_SQUARE_COUNT + chess_move.get_destination() as usize);
             let undo = position.make_move(chess_move)?;
+
             let next_accumulator = self.network.update_accumulator(
                 accumulator,
                 &undo
             );
+
             let does_give_check = position.is_in_check(position.get_side_to_move());
+
             let should_reduce = self.options.is_selective_search_enabled && (depth_plies >= 3) && (index >= 4)
                 && !is_principal_node && !is_in_check && !chess_move.is_tactical() && !does_give_check;
+
             let extension = if self.options.is_selective_search_enabled && (self.extension_counts[ply] < MAXIMUM_EXTENSION_COUNT)
                 && ((is_in_check && (depth_plies <= 2)) || ((chess_move == transposition_move) && (singular_extension > 0))) {
                 1
             } else {
                 0
             };
+
             self.extension_counts[ply + 1] = self.extension_counts[ply] + extension as usize;
             let child_depth_plies = depth_plies - 1 + extension;
+
             let searched_score = (|| -> EngineResult<i32> {
                 if searched_move_count == 1 {
                     return Ok(-self.search_position(
@@ -805,6 +829,7 @@ impl<'a> Search<'a> {
 
                 return Ok(score);
             })();
+
             position.unmake_move(&undo);
             let score = searched_score?;
 
@@ -882,10 +907,12 @@ impl<'a> Search<'a> {
                 && (bound == BoundType::EXACT) && (best_score.abs() < MATE_THRESHOLD) {
                 let side = get_color_index(position.get_side_to_move());
                 let correction_index = position.get_pawn_key() as usize % CORRECTION_ENTRY_COUNT;
+
                 let correction = (best_score - static_score).clamp(
                     -200,
                     200
                 );
+
                 Self::update_history(
                     &mut self.correction_history[side][correction_index],
                     correction * depth_plies.min(8)
@@ -961,8 +988,10 @@ impl<'a> Search<'a> {
                     } else {
                         1.0
                     };
+
                     let uncertainty = ((empirical_variance + POLICY_VARIANCE_FLOOR) * ((node.visit_count + 2) as f64).ln()
                         / (edge.visit_count + 1) as f64).sqrt();
+
                     let priority = mean_value + ((exploration_scale * edge.prior) / (edge.visit_count + 1) as f64)
                         + uncertainty * self.options.policy_uncertainty_percent as f64 / 100.0;
 
@@ -975,6 +1004,7 @@ impl<'a> Search<'a> {
                 let Some(selected_index) = selected_index else {
                     break;
                 };
+
                 let edge = &mut edges[selected_index];
 
                 if edge.child_index.is_none() {
@@ -1001,6 +1031,7 @@ impl<'a> Search<'a> {
             }
 
             let leaf = &mut nodes[node_index];
+
             let mut position_value = self.network.evaluate_expected_outcome(
                 &position,
                 &accumulator
@@ -1029,6 +1060,7 @@ impl<'a> Search<'a> {
                         &accumulator,
                         &legal_moves
                     );
+
                     let mut maximum_logit = f64::NEG_INFINITY;
 
                     for &logit in &logits[..legal_moves.count] {
@@ -1168,6 +1200,7 @@ impl<'a> Search<'a> {
             &position,
             &root_moves
         )?;
+
         self.previous_contexts.fill(None);
         self.extension_counts.fill(0);
         let mut root_indices: Vec<usize> = (0..root_moves.count).collect();
@@ -1175,11 +1208,13 @@ impl<'a> Search<'a> {
             &first,
             &second,
         | root_policy_scores[second].total_cmp(&root_policy_scores[first]));
+
         let mut root_variations: Vec<RootVariation> = root_indices.iter().map(|&index| RootVariation {
             chess_move: root_moves.moves[index],
             score: -INFINITY_SCORE,
             principal_variation: Vec::new()
         }).collect();
+
         let accumulator = self.network.build_accumulator(&position);
         let mut previous_best_change_count = 0;
 
@@ -1213,14 +1248,17 @@ impl<'a> Search<'a> {
                 self.previous_moves[0] = candidate.chess_move;
                 self.previous_contexts[0] = Some(get_piece_index(undo.changes[0].before) * BOARD_SQUARE_COUNT + candidate.chess_move.get_destination() as usize);
                 self.extension_counts[1] = 0;
+
                 let next_accumulator = self.network.update_accumulator(
                     &accumulator,
                     &undo
                 );
+
                 let searched_score = (|| -> EngineResult<i32> {
                     if (self.options.variation_count == 1) && !completed_variations.is_empty() {
                         let best_root_score = completed_variations.iter().map(|variation: &RootVariation| variation.score)
                             .max().unwrap_or(-INFINITY_SCORE);
+
                         let threshold = best_root_score - self.options.aggression_margin_centipawns - 1;
 
                         if threshold > -INFINITY_SCORE {
@@ -1258,6 +1296,7 @@ impl<'a> Search<'a> {
                         beta = (score + aspiration_window_score).min(INFINITY_SCORE);
                     }
                 })();
+
                 position.unmake_move(&undo);
                 let score = searched_score?;
 
@@ -1370,6 +1409,7 @@ mod tests {
                         moves_to_go,
                         20
                     );
+
                     assert!(budget.optimum_milliseconds >= 1);
                     assert!(budget.maximum_milliseconds >= budget.optimum_milliseconds);
                     assert!(budget.maximum_milliseconds <= (remaining_milliseconds - 20).max(1));

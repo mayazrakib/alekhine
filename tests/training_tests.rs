@@ -37,6 +37,7 @@ impl TrainingFixture {
                 Ordering::SeqCst
             )
         ));
+
         fs::create_dir(&directory).unwrap();
         let dataset_path = directory.join("positions.txt");
         fs::write(
@@ -71,19 +72,23 @@ fn create_training_options() -> TrainingOptions {
 fn test_training_is_reproducible_and_exports_loadable_artifacts() {
     let fixture = TrainingFixture::create_fixture();
     let mut messages = Vec::new();
+
     let first = train_network(
         &fixture.dataset_path,
         &fixture.output_path,
         &create_training_options(),
         &mut |message| messages.push(message.to_owned())
     ).unwrap();
+
     let second_path = fixture.directory.join("second.nnue");
+
     let second = train_network(
         &fixture.dataset_path,
         &second_path,
         &create_training_options(),
         &mut |_| ()
     ).unwrap();
+
     assert_eq!(
         fs::read(&fixture.output_path).unwrap(),
         fs::read(second_path).unwrap()
@@ -106,10 +111,12 @@ fn test_training_is_reproducible_and_exports_loadable_artifacts() {
         first.network_fingerprint
     );
     let position = Position::parse_fen(START_FEN).unwrap();
+
     let score = network.evaluate_position(
         &position,
         &network.build_accumulator(&position)
     );
+
     assert!(score.abs() < alekhine::chess::types::MATE_THRESHOLD);
     let manifest = fs::read_to_string(fixture.output_path.with_extension("training.json")).unwrap();
     assert!(manifest.contains(&format!("\"network_fingerprint\": {}", first.network_fingerprint)));
@@ -119,6 +126,7 @@ fn test_training_is_reproducible_and_exports_loadable_artifacts() {
 #[test]
 fn test_training_flags_only_reflect_labels_in_training_partition() {
     let fixture = TrainingFixture::create_fixture();
+
     let records = TRAINING_RECORDS.lines().enumerate().map(|(index, line)| {
         if index < 2 {
             let fields: Vec<&str> = line.split('|').collect();
@@ -132,6 +140,7 @@ fn test_training_flags_only_reflect_labels_in_training_partition() {
 
         return line.to_owned();
     }).collect::<Vec<String>>().join("\n") + "\n";
+
     fs::write(
         &fixture.dataset_path,
         records
@@ -155,12 +164,14 @@ fn test_training_deduplicates_before_counting_partitions() {
         &fixture.dataset_path,
         format!("{TRAINING_RECORDS}\n{START_FEN} | 200 | 0 | ? | game_3\n")
     ).unwrap();
+
     let report = train_network(
         &fixture.dataset_path,
         &fixture.output_path,
         &create_training_options(),
         &mut |_| ()
     ).unwrap();
+
     assert_eq!(
         (report.training_record_count, report.validation_record_count, report.duplicate_record_count),
         (2, 1, 1)
@@ -231,6 +242,7 @@ fn test_training_rejects_invalid_options_without_creating_outputs() {
 #[test]
 fn test_training_rejects_record_budget_overflow_before_export() {
     let fixture = TrainingFixture::create_fixture();
+
     let error = train_network(
         &fixture.dataset_path,
         &fixture.output_path,
@@ -240,6 +252,7 @@ fn test_training_rejects_record_budget_overflow_before_export() {
         },
         &mut |_| ()
     ).err().unwrap();
+
     assert!(error.to_string().contains("record budget"));
     assert!(!fixture.output_path.exists());
 }
@@ -273,12 +286,14 @@ fn test_training_reports_record_number_and_preserves_existing_outputs() {
         &fixture.dataset_path,
         format!("{TRAINING_RECORDS}Invalid record.\n")
     ).unwrap();
+
     let error = train_network(
         &fixture.dataset_path,
         &fixture.output_path,
         &create_training_options(),
         &mut |_| ()
     ).err().unwrap();
+
     assert!(error.to_string().contains("record 4"));
 
     for path in [&fixture.output_path, &fixture.output_path.with_extension("training.json")] {

@@ -143,8 +143,10 @@ fn test_tactical_move_generation_matches_filtering_full_legal_moves() {
         let original_key = position.get_key();
         let full_moves = position.generate_legal_moves(false).unwrap();
         let tactical_moves = position.generate_legal_moves(true).unwrap();
+
         let mut expected: Vec<String> = full_moves.moves[..full_moves.count].iter()
             .filter(|chess_move| chess_move.is_tactical()).map(|chess_move| chess_move.get_uci()).collect();
+
         let mut actual: Vec<String> = tactical_moves.moves[..tactical_moves.count].iter().map(|chess_move| chess_move.get_uci()).collect();
         expected.sort();
         actual.sort();
@@ -218,12 +220,14 @@ fn test_history_capacity_failure_preserves_position() {
 
     let original_fen = position.get_fen();
     let original_key = position.get_key();
+
     let chess_move = Move::create_move(
         45,
         62,
         alekhine::chess::types::PieceType::NONE,
         alekhine::chess::types::MoveFlag::QUIET
     );
+
     assert!(position.make_move(chess_move).is_err());
     assert!(position.make_null_move().is_err());
     assert_eq!(
@@ -237,11 +241,14 @@ fn test_search_can_be_cancelled_by_report_observer() {
     let network = Network::create_network();
     let mut table = TranspositionTable::create_table(1).unwrap();
     let control = SearchControl::default();
+
     let limits = SearchLimits {
         depth_plies: 10,
         ..SearchLimits::default()
     };
+
     control.start_search(&limits);
+
     let mut search = Search::create_search(
         &network,
         &mut table,
@@ -251,7 +258,9 @@ fn test_search_can_be_cancelled_by_report_observer() {
             ..SearchOptions::default()
         }
     ).unwrap();
+
     let mut reports = Vec::new();
+
     let searched = search.run_search(
         Position::parse_fen(START_FEN).unwrap(),
         &limits,
@@ -263,6 +272,7 @@ fn test_search_can_be_cancelled_by_report_observer() {
             );
         }
     ).unwrap();
+
     assert_eq!(
         reports,
         vec![1]
@@ -333,12 +343,15 @@ fn test_search_ablations_preserve_legal_variations_and_node_limits() {
             let network = Network::create_network();
             let mut table = TranspositionTable::create_table(1).unwrap();
             let control = SearchControl::default();
+
             let limits = SearchLimits {
                 depth_plies: 3,
                 node_count: 10000,
                 ..SearchLimits::default()
             };
+
             control.start_search(&limits);
+
             let mut search = Search::create_search(
                 &network,
                 &mut table,
@@ -352,6 +365,7 @@ fn test_search_ablations_preserve_legal_variations_and_node_limits() {
                     ..SearchOptions::default()
                 }
             ).unwrap();
+
             let searched = search.run_search(
                 Position::parse_fen(START_FEN).unwrap(),
                 &limits,
@@ -367,6 +381,7 @@ fn test_search_ablations_preserve_legal_variations_and_node_limits() {
                     }
                 }
             ).unwrap();
+
             assert!(searched.node_count <= limits.node_count);
             assert_ne!(
                 searched.best_move,
@@ -407,12 +422,15 @@ fn test_aggression_and_policy_exploration_preserve_forced_mate_priority() {
             let network = Network::create_network();
             let mut table = TranspositionTable::create_table(1).unwrap();
             let control = SearchControl::default();
+
             let limits = SearchLimits {
                 depth_plies: 4,
                 node_count: 10000,
                 ..SearchLimits::default()
             };
+
             control.start_search(&limits);
+
             let mut search = Search::create_search(
                 &network,
                 &mut table,
@@ -424,12 +442,15 @@ fn test_aggression_and_policy_exploration_preserve_forced_mate_priority() {
                     ..SearchOptions::default()
                 }
             ).unwrap();
+
             let mut root = Position::parse_fen("7k/8/5KQ1/8/8/8/8/8 w - - 0 1").unwrap();
+
             let searched = search.run_search(
                 root.clone(),
                 &limits,
                 &mut |_| ()
             ).unwrap();
+
             assert_eq!(
                 searched.score,
                 MATE_SCORE - 1

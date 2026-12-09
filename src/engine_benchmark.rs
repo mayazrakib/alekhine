@@ -26,10 +26,12 @@ pub fn run_benchmark(depth_plies: i32) -> EngineResult<()> {
     let network = Network::create_network();
     let mut table = TranspositionTable::create_table(16)?;
     let control = SearchControl::default();
+
     let limits = SearchLimits {
         depth_plies,
         ..SearchLimits::default()
     };
+
     let mut total_node_count = 0;
     let mut checksum = 0u64;
     let started_at = Instant::now();
@@ -37,17 +39,20 @@ pub fn run_benchmark(depth_plies: i32) -> EngineResult<()> {
     for fen in BENCHMARK_POSITIONS {
         table.clear_table();
         control.start_search(&limits);
+
         let mut search = Search::create_search(
             &network,
             &mut table,
             &control,
             SearchOptions::default()
         )?;
+
         let search_result = search.run_search(
             Position::parse_fen(fen)?,
             &limits,
             &mut |_| ()
         )?;
+
         total_node_count += search_result.node_count;
         checksum = checksum.wrapping_mul(CHECKSUM_MULTIPLIER) ^ search_result.node_count ^ search_result.best_move.encoding as u64 ^ search_result.score as u64;
     }

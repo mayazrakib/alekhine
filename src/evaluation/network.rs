@@ -298,6 +298,7 @@ impl Network {
                 0,
                 NETWORK_ACTIVATION_LIMIT
             );
+
             score += activation as i64 * self.value_weights[index] as i64;
         }
 
@@ -344,6 +345,7 @@ impl Network {
                 0,
                 NETWORK_ACTIVATION_LIMIT
             );
+
             let weight = self.origin_weights[origin][index] as i32 + self.destination_weights[destination][index] as i32;
             policy_score += (activation as i64 * weight as i64) / NETWORK_QUANTIZATION_SCALE as i64;
         }
@@ -411,6 +413,7 @@ impl Network {
                         &accumulator.neural.board,
                         position.get_side_to_move()
                     );
+
                     scores[index] = heads[indices[0]] + heads[indices[1]];
 
                     if indices[2] != 0 {
@@ -473,6 +476,7 @@ impl Network {
                     f64::NEG_INFINITY,
                     f64::max
                 );
+
                 let probabilities = logits.map(|logit| (logit - maximum).exp());
                 let total: f64 = probabilities.iter().sum();
 
@@ -810,10 +814,12 @@ mod tests {
             neural.has_trained_outcome = true;
             neural.output_biases[1..4].copy_from_slice(&biases);
             let model = Network::create_neural_network(neural);
+
             let outcome = model.evaluate_expected_outcome(
                 &position,
                 &model.build_accumulator(&position)
             );
+
             assert!(outcome.is_finite());
             assert!((outcome - expected).abs() < 0.000000001);
         }

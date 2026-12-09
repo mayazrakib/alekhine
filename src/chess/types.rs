@@ -334,6 +334,7 @@ mod tests {
                     promotion,
                     flag
                 );
+
                 assert_eq!(
                     chess_move.get_origin(),
                     48
@@ -415,6 +416,7 @@ mod tests {
     #[test]
     fn test_move_capacity_rejection_preserves_existing_moves() {
         let mut moves = MoveList::default();
+
         let chess_move = Move::create_move(
             12,
             28,
@@ -440,6 +442,7 @@ mod tests {
             io::ErrorKind::PermissionDenied,
             "Denied test file access."
         );
+
         let engine_error = EngineError::from(cause);
         assert!(engine_error.source().is_some());
         assert!(engine_error.to_string().contains("Denied test file access."));

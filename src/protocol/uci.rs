@@ -272,6 +272,7 @@ impl<
             tokens.len(),
             |index| index + 2
         );
+
         let name = tokens[2..name_end].join(" ");
 
         let option_value = if name_end == tokens.len() {
@@ -287,6 +288,7 @@ impl<
                     1,
                     512
                 )? as usize;
+
                 self.transposition_table.lock().map_err(|_| EngineError::create_invalid_input("Failed to lock the hash table."))?.resize_table(size_mib)?;
             }
             "Clear Hash" => self.transposition_table.lock().map_err(|_| EngineError::create_invalid_input("Failed to lock the hash table."))?.clear_table(),
@@ -374,11 +376,13 @@ impl<
         tokens: &[&str]
     ) -> EngineResult<()> {
         self.stop_search()?;
+
         let limits = parse_search_limits(
             tokens,
             &mut self.position,
             self.move_overhead_milliseconds
         )?;
+
         self.active_time_budget = limits.time;
         self.control.start_search(&limits);
         let root = self.position.clone();
@@ -391,13 +395,16 @@ impl<
         self.worker = Some(Builder::new().name("alekhine_search".to_owned()).stack_size(SEARCH_STACK_BYTES).spawn(move || {
             let searched_result = (|| {
                 let mut table_guard = table.lock().map_err(|_| EngineError::create_invalid_input("Failed to lock the hash table."))?;
+
                 let mut search = Search::create_search(
                     &network,
                     &mut table_guard,
                     &control,
                     options
                 )?;
+
                 let mut output_error = None;
+
                 let search_result = search.run_search(
                     root.clone(),
                     &limits,
@@ -433,9 +440,11 @@ impl<
                     )?;
                     let mut fallback = root;
                     let moves = fallback.generate_legal_moves(false)?;
+
                     let best_move = moves.moves[..moves.count].iter().copied()
                         .find(|chess_move| limits.root_moves.is_empty() || limits.root_moves.contains(chess_move))
                         .unwrap_or(Move::default());
+
                     write_line(
                         &output,
                         &format!(
@@ -455,6 +464,7 @@ impl<
             }
 
             drop(completion_guard);
+
             let mut bestmove = format!(
                 "bestmove {}",
                 search_result.best_move.get_uci()

@@ -112,10 +112,12 @@ fn calculate_forward_pass(
     features: &StockfishFeatures
 ) -> ForwardPass {
     let inputs: Vec<f64> = features.inputs.iter().map(|&activation| f64::from(activation) / 127.0).collect();
+
     let first_outputs = calculate_layer_outputs(
         &stack.layers[0],
         &inputs
     );
+
     let mut second_inputs = vec![0.0; DENSE_INPUT_STRIDE];
 
     for channel in 0..DENSE_FIRST_OUTPUT_COUNT - 1 {
@@ -130,14 +132,17 @@ fn calculate_forward_pass(
         &stack.layers[1],
         &second_inputs
     );
+
     let final_inputs: Vec<f64> = second_outputs.iter().map(|&activation| activation.clamp(
         0.0,
         1.0
     )).collect();
+
     let final_output = calculate_layer_outputs(
         &stack.layers[2],
         &final_inputs
     )[0];
+
     let native_score = f64::from(features.psqt_scores[features.bucket_index])
         + DENSE_OUTPUT_SCALE * final_output
         + DENSE_FORWARD_SCALE * first_outputs[DENSE_FIRST_OUTPUT_COUNT - 1];
@@ -182,22 +187,28 @@ fn compute_loss_gradient(
         stack,
         &record.features
     );
+
     let probability = compute_sigmoid((forward.centipawn_score / f64::from(NEURAL_SCORE_SCALE)) as f32);
+
     let loss = f64::from(compute_cross_entropy(
         probability,
         record.value_target
     ));
+
     let Some(gradients) = gradients else {
         return loss;
     };
+
     let native_gradient = f64::from(probability - record.value_target)
         * record.features.centipawn_scale / f64::from(NEURAL_SCORE_SCALE);
+
     let final_gradients = add_layer_gradients(
         &stack.layers[2],
         &forward.final_inputs,
         &[native_gradient * DENSE_OUTPUT_SCALE],
         &mut gradients.layers[2]
     );
+
     let second_gradients: Vec<f64> = final_gradients.iter().zip(&forward.second_outputs).map(|(&gradient, &activation)| {
         return if (activation > 0.0) && (activation < 1.0) {
             gradient
@@ -205,12 +216,14 @@ fn compute_loss_gradient(
             0.0
         };
     }).collect();
+
     let activation_gradients = add_layer_gradients(
         &stack.layers[1],
         &forward.second_inputs,
         &second_gradients,
         &mut gradients.layers[1]
     );
+
     let mut first_gradients = vec![0.0; DENSE_FIRST_OUTPUT_COUNT];
 
     for channel in 0..DENSE_FIRST_OUTPUT_COUNT - 1 {
@@ -272,6 +285,7 @@ fn compute_validation_loss(
             &record.features,
             record.features.bucket_index
         ).centipawn_score;
+
         total_loss += f64::from(compute_cross_entropy(
             compute_sigmoid(score as f32 / NEURAL_SCORE_SCALE as f32),
             record.value_target
@@ -377,10 +391,12 @@ pub fn fine_tune_stockfish(
 
     let source = StockfishNetwork::load_network(source_path)?;
     let source_fingerprint = source.get_fingerprint();
+
     let dataset = load_training_dataset(
         dataset_path,
         options.maximum_record_count
     )?;
+
     let mut records = Vec::with_capacity(dataset.records.len());
     let mut has_training_records = [false; STOCKFISH_BUCKET_COUNT];
 
@@ -389,6 +405,7 @@ pub fn fine_tune_stockfish(
             &record.board,
             record.side
         );
+
         has_training_records[features.bucket_index] |= !record.is_validation;
         records.push(CachedRecord {
             features,
@@ -402,10 +419,12 @@ pub fn fine_tune_stockfish(
     let mut first_moments: [FloatingStack; STOCKFISH_BUCKET_COUNT] = std::array::from_fn(|index| create_zero_stack(&stacks[index]));
     let mut second_moments: [FloatingStack; STOCKFISH_BUCKET_COUNT] = std::array::from_fn(|index| create_zero_stack(&stacks[index]));
     let mut gradients: [FloatingStack; STOCKFISH_BUCKET_COUNT] = std::array::from_fn(|index| create_zero_stack(&stacks[index]));
+
     let initial_validation_loss = compute_validation_loss(
         &source,
         &records
     );
+
     let mut best_validation_loss = initial_validation_loss;
     let mut best_epoch = 0;
     let mut best_network = source.clone();
@@ -468,6 +487,7 @@ pub fn fine_tune_stockfish(
             &source,
             &stacks
         );
+
         let validation_loss = compute_validation_loss(
             &candidate,
             &records
@@ -503,6 +523,7 @@ pub fn fine_tune_stockfish(
                 } else {
                     original.input_count
                 };
+
                 trainable_parameter_count += original.biases.len() * (input_count + 1);
             }
         }
@@ -515,21 +536,25 @@ pub fn fine_tune_stockfish(
             &best_stacks[record.features.bucket_index],
             &record.features
         ).centipawn_score;
+
         let quantized_score = best_network.evaluate_features(
             &record.features,
             record.features.bucket_index
         ).centipawn_score;
+
         maximum_quantization_error_centipawns = maximum_quantization_error_centipawns.max((floating_score - f64::from(quantized_score)).abs());
     }
 
     let network_fingerprint = best_network.get_fingerprint();
     best_network.save_network(output_path)?;
     let mut manifest = OpenOptions::new().write(true).create_new(true).open(manifest_path)?;
+
     let architecture = if source.get_hidden_width() == 1024 {
         "stockfish 18 big"
     } else {
         "stockfish 18 small"
     };
+
     writeln!(
         manifest,
         "{{\n    \"architecture\":\"{architecture}\",\n    \"training_backend\":\"rust cpu\",\n    \"optimizer\":\"adamw\",\n    \"source_fingerprint\":{source_fingerprint},\n    \"network_fingerprint\":{network_fingerprint},\n    \"dataset_fingerprint\":{},\n    \"is_feature_transformer_frozen\":true,\n    \"are_psqt_weights_frozen\":true,\n    \"are_policy_targets_used\":false,\n    \"training_record_count\":{},\n    \"validation_record_count\":{},\n    \"duplicate_record_count\":{},\n    \"epoch_count\":{},\n    \"best_epoch\":{best_epoch},\n    \"batch_size\":{},\n    \"learning_rate\":{},\n    \"seed\":{},\n    \"trainable_parameter_count\":{trainable_parameter_count},\n    \"changed_parameter_count\":{changed_parameter_count},\n    \"initial_validation_loss\":{initial_validation_loss},\n    \"best_validation_loss\":{best_validation_loss},\n    \"maximum_sampled_quantization_error_centipawns\":{maximum_quantization_error_centipawns}\n}}",
@@ -657,6 +682,7 @@ mod tests {
                 for index in indices {
                     let mut positive = stack.clone();
                     let mut negative = stack.clone();
+
                     let expected = if is_bias {
                         positive.layers[layer].biases[index] += epsilon;
                         negative.layers[layer].biases[index] -= epsilon;
@@ -666,6 +692,7 @@ mod tests {
                         negative.layers[layer].weights[index] -= epsilon;
                         gradients.layers[layer].weights[index]
                     };
+
                     let numerical = (calculate_precise_loss(&positive) - calculate_precise_loss(&negative)) / (2.0 * epsilon);
                     assert!(
                         (expected - numerical).abs() < 0.000001,

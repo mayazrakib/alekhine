@@ -48,6 +48,7 @@ fn run_engine() -> EngineResult<ExitCode> {
             io::stdin().lock(),
             io::stdout()
         )?;
+
         session.run_session()?;
 
         return Ok(ExitCode::SUCCESS);
@@ -106,10 +107,12 @@ fn run_engine() -> EngineResult<ExitCode> {
 
             for &chess_move in &moves.moves[..moves.count] {
                 let undo = position.make_move(chess_move)?;
+
                 let subtree = count_perft(
                     &mut position,
                     depth_plies - 1
                 );
+
                 position.unmake_move(&undo);
                 let subtree_count = subtree?;
                 node_count += subtree_count;
@@ -129,16 +132,20 @@ fn run_engine() -> EngineResult<ExitCode> {
         println!("Counted {node_count} leaf nodes in {elapsed_milliseconds} milliseconds.");
     } else if (command == "inspect_stockfish_network") && ((arguments.len() == 2) || (arguments.len() == 3)) {
         let network = StockfishNetwork::load_network(Path::new(&arguments[1]))?;
+
         let position = Position::parse_fen(if arguments.len() == 3 {
             &arguments[2]
         } else {
             START_FEN
         })?;
+
         let board = std::array::from_fn(|square| position.get_piece(square as i32));
+
         let features = network.build_features(
             &board,
             position.get_side_to_move()
         );
+
         println!(
             "{{\"hidden_width\":{},\"network_fingerprint\":{},\"bucket_index\":{},\"centipawn_scale\":{},\"buckets\":[",
             network.get_hidden_width(),
@@ -152,11 +159,13 @@ fn run_engine() -> EngineResult<ExitCode> {
                 &features,
                 bucket_index
             );
+
             let separator = if bucket_index + 1 == STOCKFISH_BUCKET_COUNT {
                 ""
             } else {
                 ","
             };
+
             println!(
                 "{{\"bucket_index\":{bucket_index},\"psqt_score\":{},\"positional_score\":{},\"centipawn_score\":{}}}{separator}",
                 evaluation.psqt_score,
@@ -170,6 +179,7 @@ fn run_engine() -> EngineResult<ExitCode> {
         || ((command == "fine_tune_stockfish") && (arguments.len() >= 4)) {
         let is_stockfish_training = command == "fine_tune_stockfish";
         let mut options = TrainingOptions::default();
+
         let mut index = if is_stockfish_training {
             4
         } else {
@@ -190,6 +200,7 @@ fn run_engine() -> EngineResult<ExitCode> {
 
         while index < arguments.len() {
             let name = &arguments[index];
+
             let option_value = arguments.get(index + 1)
                 .ok_or_else(|| EngineError::create_invalid_input("Failed to parse a missing training option value."))?;
 
@@ -222,6 +233,7 @@ fn run_engine() -> EngineResult<ExitCode> {
                 &options,
                 &mut |message| println!("{message}")
             )?;
+
             println!(
                 "Saved Stockfish network fingerprint {} from epoch {} with {} changed parameters; validation loss changed from {:.6} to {:.6}.",
                 report.network_fingerprint,
@@ -237,6 +249,7 @@ fn run_engine() -> EngineResult<ExitCode> {
                 &options,
                 &mut |message| println!("{message}")
             )?;
+
             println!(
                 "Saved network fingerprint {} with best validation loss {:.6}; initial loss was {:.6}.",
                 report.network_fingerprint,

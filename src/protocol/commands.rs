@@ -62,6 +62,7 @@ pub(super) fn parse_search_limits(
             while index < tokens.len() {
                 let move_name = tokens[index];
                 let symbols = move_name.as_bytes();
+
                 let is_move_token = ((symbols.len() == 4) || (symbols.len() == 5))
                     && (b'a'..=b'h').contains(&symbols[0]) && (b'1'..=b'8').contains(&symbols[1])
                     && (b'a'..=b'h').contains(&symbols[2]) && (b'1'..=b'8').contains(&symbols[3]);
@@ -118,6 +119,7 @@ pub(super) fn parse_search_limits(
                     0,
                     MAXIMUM_CLOCK_MILLISECONDS
                 )?;
+
                 let is_own_clock = ((side == Color::WHITE) && name.starts_with('w')) || ((side == Color::BLACK) && name.starts_with('b'));
 
                 if is_own_clock && name.ends_with("time") {

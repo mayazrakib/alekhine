@@ -44,10 +44,12 @@ fn require_perft(
 ) {
     let mut position = Position::parse_fen(fen).unwrap();
     let original_fen = position.get_fen();
+
     let node_count = count_perft(
         &mut position,
         depth_plies
     ).unwrap();
+
     assert_eq!(
         node_count,
         expected_count
@@ -322,12 +324,14 @@ fn test_insufficient_material() {
 fn test_transposition_bounds_and_mate_normalization() {
     let mut table = TranspositionTable::create_table(1).unwrap();
     table.start_generation();
+
     let best_move = Move::create_move(
         12,
         28,
         PieceType::NONE,
         MoveFlag::QUIET
     );
+
     table.store_position(
         42,
         best_move,
@@ -378,10 +382,12 @@ fn test_network_roundtrip_and_corruption_rejection() {
         1,
         Ordering::SeqCst
     );
+
     let path = std::env::temp_dir().join(format!(
         "alekhine_test_{}_{sequence}.network",
         std::process::id()
     ));
+
     let original = Network::create_network();
     original.save_network(&path).unwrap();
     let restored = Network::load_network(&path).unwrap();
@@ -411,6 +417,7 @@ fn run_test_search(
     let mut table = TranspositionTable::create_table(1).unwrap();
     let control = SearchControl::default();
     control.start_search(limits);
+
     let mut search = Search::create_search(
         &network,
         &mut table,
@@ -428,16 +435,19 @@ fn run_test_search(
 #[test]
 fn test_search_finds_mate_in_one() {
     let mut position = Position::parse_fen("7k/8/5KQ1/8/8/8/8/8 w - - 0 1").unwrap();
+
     let limits = SearchLimits {
         depth_plies: 2,
         ..SearchLimits::default()
     };
+
     let search_result = run_test_search(
         position.clone(),
         &limits,
         SearchOptions::default(),
         &mut |_| ()
     );
+
     position.make_move(search_result.best_move).unwrap();
     assert_eq!(
         search_result.score,
@@ -453,16 +463,19 @@ fn test_search_finds_mate_in_one() {
 #[test]
 fn test_checkmate_precedes_fifty_move_draw() {
     let position = Position::parse_fen("7k/6Q1/5K2/8/8/8/8/8 b - - 100 51").unwrap();
+
     let limits = SearchLimits {
         depth_plies: 1,
         ..SearchLimits::default()
     };
+
     let search_result = run_test_search(
         position,
         &limits,
         SearchOptions::default(),
         &mut |_| ()
     );
+
     assert_eq!(
         search_result.best_move.encoding,
         0
@@ -479,12 +492,14 @@ fn test_stalemate_has_no_best_move() {
         depth_plies: 2,
         ..SearchLimits::default()
     };
+
     let search_result = run_test_search(
         Position::parse_fen("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1").unwrap(),
         &limits,
         SearchOptions::default(),
         &mut |_| ()
     );
+
     assert_eq!(
         search_result.best_move.encoding,
         0
@@ -498,16 +513,19 @@ fn test_stalemate_has_no_best_move() {
 #[test]
 fn test_node_limit_and_legal_fallback() {
     let mut position = Position::parse_fen(START_FEN).unwrap();
+
     let limits = SearchLimits {
         node_count: 1,
         ..SearchLimits::default()
     };
+
     let search_result = run_test_search(
         position.clone(),
         &limits,
         SearchOptions::default(),
         &mut |_| ()
     );
+
     assert!(search_result.node_count <= 1);
     assert_eq!(
         search_result.best_move,
@@ -521,18 +539,21 @@ fn test_search_is_reproducible() {
         depth_plies: 3,
         ..SearchLimits::default()
     };
+
     let first = run_test_search(
         Position::parse_fen(START_FEN).unwrap(),
         &limits,
         SearchOptions::default(),
         &mut |_| ()
     );
+
     let second = run_test_search(
         Position::parse_fen(START_FEN).unwrap(),
         &limits,
         SearchOptions::default(),
         &mut |_| ()
     );
+
     assert_eq!(
         first.best_move,
         second.best_move
@@ -557,10 +578,12 @@ fn test_principal_variations_are_legal() {
         depth_plies: 3,
         ..SearchLimits::default()
     };
+
     let options = SearchOptions {
         variation_count: 3,
         ..SearchOptions::default()
     };
+
     let mut report_count = 0;
     run_test_search(
         Position::parse_fen(KIWIPETE_FEN).unwrap(),
@@ -589,17 +612,20 @@ fn test_principal_variations_are_legal() {
 #[test]
 fn test_root_move_restriction() {
     let mut position = Position::parse_fen(START_FEN).unwrap();
+
     let limits = SearchLimits {
         depth_plies: 2,
         root_moves: vec![position.find_legal_move("e2e4").unwrap()],
         ..SearchLimits::default()
     };
+
     let search_result = run_test_search(
         position,
         &limits,
         SearchOptions::default(),
         &mut |_| ()
     );
+
     assert_eq!(
         search_result.best_move.get_uci(),
         "e2e4"
@@ -614,6 +640,7 @@ fn test_time_budget_preserves_reserve() {
         0,
         20
     );
+
     assert!(budget.optimum_milliseconds > 0);
     assert!(budget.maximum_milliseconds >= budget.optimum_milliseconds);
     assert!(budget.maximum_milliseconds <= 980);

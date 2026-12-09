@@ -127,6 +127,7 @@ pub fn encode_features(board: &[i32; BOARD_SQUARE_COUNT]) -> FeatureSet {
         } else {
             -1
         };
+
         let king_square = board.iter().position(|&piece| piece == sign * 6).unwrap_or(0);
         let oriented_king = king_square ^ (perspective * 56);
         let should_mirror = (oriented_king % 8) >= 4;
@@ -178,16 +179,19 @@ pub fn get_policy_head_indices(
     side: Color
 ) -> [usize; 3] {
     let perspective = usize::from(side == Color::BLACK);
+
     let sign = if perspective == 0 {
         1
     } else {
         -1
     };
+
     let king_square = board.iter().position(|&piece| piece == sign * 6).unwrap_or(0);
     let orientation_mask = perspective * 56;
     let mirror_mask = usize::from(((king_square ^ orientation_mask) % 8) >= 4) * 7;
     let square_mask = orientation_mask ^ mirror_mask;
     let promotion = chess_move.get_promotion() as usize;
+
     let promotion_head = if promotion >= 2 {
         132 + promotion - 2
     } else {
@@ -286,10 +290,12 @@ impl NeuralNetwork {
                     index: u16::MAX,
                     count: 0
                 });
+
                 let next_feature = next_features.get(next_index).copied().unwrap_or(SparseFeature {
                     index: u16::MAX,
                     count: 0
                 });
+
                 let feature_index = previous_feature.index.min(next_feature.index);
                 let mut delta = 0;
 
@@ -323,15 +329,18 @@ impl NeuralNetwork {
         head: usize
     ) -> f64 {
         let first_perspective = usize::from(side == Color::BLACK);
+
         let mut total = self.output_biases[head] as i64
             * NEURAL_QUANTIZATION_SCALE as i64 * NEURAL_QUANTIZATION_SCALE as i64;
 
         for input in 0..NEURAL_INPUT_COUNT {
             let perspective = first_perspective ^ (input / NEURAL_HIDDEN_COUNT);
+
             let activation = accumulator.sums[perspective][input % NEURAL_HIDDEN_COUNT].clamp(
                 0,
                 NEURAL_QUANTIZATION_SCALE
             ) as i64;
+
             total += activation * activation * self.output_weights[head * NEURAL_INPUT_COUNT + input] as i64;
         }
 
@@ -349,6 +358,7 @@ impl NeuralNetwork {
             &accumulator.board,
             side
         );
+
         let mut logit = self.evaluate_head(
             accumulator,
             side,
@@ -385,6 +395,7 @@ impl NeuralNetwork {
         let flags = u32::from(self.has_trained_value)
             | (u32::from(self.has_trained_policy) << 1)
             | (u32::from(self.has_trained_outcome) << 2);
+
         payload.extend_from_slice(&flags.to_le_bytes());
 
         for weights in [&self.feature_weights[..], &self.hidden_biases[..], &self.output_weights[..], &self.output_biases[..]] {
@@ -413,6 +424,7 @@ impl NeuralNetwork {
     pub fn load_network(payload: &[u8]) -> EngineResult<Self> {
         let weight_count = (NEURAL_FEATURE_COUNT * NEURAL_HIDDEN_COUNT) + NEURAL_HIDDEN_COUNT
             + (NEURAL_HEAD_COUNT * NEURAL_INPUT_COUNT) + NEURAL_HEAD_COUNT;
+
         let expected_size = NEURAL_MAGIC.len() + 24 + (weight_count * 2) + 8;
 
         if (payload.len() != expected_size) || !payload.starts_with(NEURAL_MAGIC) {
@@ -420,6 +432,7 @@ impl NeuralNetwork {
         }
 
         let checksum_offset = payload.len() - 8;
+
         let checksum_bytes: [u8; 8] = payload[checksum_offset..].try_into()
             .map_err(|_| EngineError::create_invalid_input("Failed to load the neural checksum."))?;
 
@@ -620,6 +633,7 @@ mod tests {
                 &accumulator.board,
                 Color::WHITE
             );
+
             assert_eq!(
                 indices[2],
                 expected_head

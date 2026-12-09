@@ -159,6 +159,7 @@ pub fn calculate_exchange_score(
         let Some(attacker) = attacker else {
             break;
         };
+
         depth += 1;
         gains[depth] = get_piece_score(board[destination]) - gains[depth - 1];
         board[destination] = board[attacker];
@@ -185,17 +186,21 @@ pub fn calculate_attack_priority(
     chess_move: Move
 ) -> i32 {
     let mut child = position.clone();
+
     let Ok(undo) = child.make_move(chess_move) else {
         return 0;
     };
+
     let attacker = position.get_side_to_move();
     let defender = child.get_side_to_move();
     let mut priority = i32::from(child.is_in_check(defender)) * 1000;
+
     let defender_sign = if defender == Color::WHITE {
         1
     } else {
         -1
     };
+
     let king_square = child.get_pieces(defender_sign * 6).trailing_zeros() as i32;
 
     for square in 0..BOARD_SQUARE_COUNT as i32 {
@@ -251,6 +256,7 @@ mod tests {
                             target
                         );
                     });
+
                     assert_eq!(
                         has_attack,
                         position.is_square_attacked(

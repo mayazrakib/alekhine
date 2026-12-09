@@ -60,6 +60,7 @@ const fn build_zobrist_keys() -> ZobristKeys {
         en_passant: [0; 16],
         side: 0
     };
+
     let mut seed = 0x616c656b68696e65;
     let mut piece_index = 0;
 
@@ -234,6 +235,7 @@ impl Position {
             pawn_key: 0,
             null_depth: 0
         };
+
         let mut rank = 7;
         let mut file = 0;
 
@@ -343,6 +345,7 @@ impl Position {
             } else {
                 8
             };
+
             let origin_square = square + if position.side_to_move == Color::WHITE {
                 8
             } else {
@@ -511,6 +514,7 @@ impl Position {
 
         let file = square % 8;
         let rank = square / 8;
+
         let pawn_rank = rank + if attacker == Color::WHITE {
             -1
         } else {
@@ -540,6 +544,7 @@ impl Position {
 
                 if piece != 0 {
                     let piece_type = get_piece_type(piece);
+
                     let is_slider = (piece_type == PieceType::QUEEN) || if index < 4 {
                         piece_type == PieceType::ROOK
                     } else {
@@ -768,6 +773,7 @@ impl Position {
             pawn_key: self.pawn_key,
             null_depth: self.null_depth
         };
+
         let origin = chess_move.get_origin();
         let destination = chess_move.get_destination();
         let piece = self.get_piece(origin);
@@ -1270,10 +1276,12 @@ pub fn count_perft(
 
     for &chess_move in &moves.moves[..moves.count] {
         let undo = position.make_move(chess_move)?;
+
         let subtree = count_perft(
             position,
             depth_plies - 1
         );
+
         position.unmake_move(&undo);
         node_count += subtree?;
     }
